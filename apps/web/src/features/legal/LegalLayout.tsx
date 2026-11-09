@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 /** Fecha de la última revisión de los dos textos. Cambiarla al editarlos. */
 export const VIGENCIA = '17 de agosto de 2026';
 
-export const CONTACTO = 'carpiop997@gmail.com';
+export const CONTACTO = 'contacto@makkem.com';
 
 /**
  * Marco común de Términos y Privacidad. Son dos páginas de texto y nada más: sin
