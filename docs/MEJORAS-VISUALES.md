@@ -7,8 +7,8 @@ Cada punto dice **qué problema resuelve**, no solo qué se agrega. Una mejora q
 un problema concreto es decoración, y decoración es lo que hace que una interfaz envejezca mal.
 
 El sistema visual vigente (superficies grafito translúcidas, cian como único color de acción,
-tipografía Archivo, tokens de movimiento) está documentado en `apps/web/src/index.css` y en
-CLAUDE.md. Todo lo de acá abajo debe respetarlo.
+tipografía Archivo, tokens de movimiento) está documentado en `apps/web/src/index.css`. Todo
+lo de acá abajo debe respetarlo.
 
 ---
 

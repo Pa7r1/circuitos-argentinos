@@ -41,7 +41,7 @@ ${trkpts}
   return gpx;
 }
 
-/** Email de la cuenta administradora; el mismo en desarrollo y en producción. */
+/** Email de la cuenta administradora que crea el seed cuando recibe un hash de contraseña. */
 export const ADMIN_EMAIL = 'admin@circuitos.com';
 
 export async function runSeed(url: string, adminPasswordHash?: string): Promise<void> {

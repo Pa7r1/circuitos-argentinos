@@ -94,7 +94,7 @@ Verificar: `curl -s http://localhost/api/v1/health` desde el VPS (antes del DNS,
   ```bash
   cd ~/circuitos-argentinos && git pull && docker compose -f docker-compose.prod.yml up -d --build
   ```
-  (hay un workflow SSH opcional comentado en `.github/workflows/deploy-api.yml.disabled`).
+  (hay un workflow SSH opcional, comentado, en [`infra/deploy-api-vps.yml`](../infra/deploy-api-vps.yml)).
 
 ## 6. Backups
 
