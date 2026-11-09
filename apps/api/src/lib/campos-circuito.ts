@@ -32,23 +32,22 @@ export const externalMapUrlSchema = z
 export const latSchema = z.coerce.number().min(-90).max(90);
 export const lonSchema = z.coerce.number().min(-180).max(180);
 
-export const createFieldsSchema = z
-  .object({
-    name: z.string().min(1).max(200),
-    description: z.string().max(5000).optional(),
-    discipline: z.string().min(1).max(50),
-    province: z.string().min(1).max(50),
-    locality: z.string().max(200).optional(),
-    difficulty: z.enum(DIFFICULTIES),
-    accessType: z.enum(ACCESS_TYPES),
-    accessNotes: z.string().max(2000).optional(),
-    schedules: z.array(scheduleSchema).max(7).optional(),
-    externalMapUrl: externalMapUrlSchema.optional(),
-    startLat: latSchema.optional(),
-    startLon: lonSchema.optional(),
-    distanceM: z.coerce.number().int().positive().max(1_000_000).optional(),
-    elevationGainM: z.coerce.number().int().min(0).max(30_000).optional(),
-  });
+export const createFieldsSchema = z.object({
+  name: z.string().min(1).max(200),
+  description: z.string().max(5000).optional(),
+  discipline: z.string().min(1).max(50),
+  province: z.string().min(1).max(50),
+  locality: z.string().max(200).optional(),
+  difficulty: z.enum(DIFFICULTIES),
+  accessType: z.enum(ACCESS_TYPES),
+  accessNotes: z.string().max(2000).optional(),
+  schedules: z.array(scheduleSchema).max(7).optional(),
+  externalMapUrl: externalMapUrlSchema.optional(),
+  startLat: latSchema.optional(),
+  startLon: lonSchema.optional(),
+  distanceM: z.coerce.number().int().positive().max(1_000_000).optional(),
+  elevationGainM: z.coerce.number().int().min(0).max(30_000).optional(),
+});
 
 /**
  * Sin GPX no hay trazado, ni punto de partida, ni distancia: hay que mandarlos.

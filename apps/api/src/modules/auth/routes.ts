@@ -67,18 +67,14 @@ export function authRoutes(config: Config, service: AuthService) {
       },
     );
 
-    typed.get(
-      '/me',
-      { onRequest: app.requireUser },
-      async (request): Promise<AuthUser> => {
-        const { sub, role, name } = request.user;
-        // el admin por env no tiene fila en users
-        if (role === 'admin' && sub === config.ADMIN_USER) {
-          return { id: sub, name, email: '', role: 'admin', discipline: null };
-        }
-        return service.profile(sub);
-      },
-    );
+    typed.get('/me', { onRequest: app.requireUser }, async (request): Promise<AuthUser> => {
+      const { sub, role, name } = request.user;
+      // el admin por env no tiene fila en users
+      if (role === 'admin' && sub === config.ADMIN_USER) {
+        return { id: sub, name, email: '', role: 'admin', discipline: null };
+      }
+      return service.profile(sub);
+    });
 
     // --- recuperar la contraseña ---
 

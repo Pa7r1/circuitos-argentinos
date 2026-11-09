@@ -32,7 +32,13 @@ export async function verifyAdminCredentials(
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 /** Nunca devolver el hash al cliente: se arma el perfil campo por campo. */
-const perfil = (u: { id: string; name: string; email: string; role: AuthUser['role']; discipline: string | null }): AuthUser => ({
+const perfil = (u: {
+  id: string;
+  name: string;
+  email: string;
+  role: AuthUser['role'];
+  discipline: string | null;
+}): AuthUser => ({
   id: u.id,
   name: u.name,
   email: u.email,

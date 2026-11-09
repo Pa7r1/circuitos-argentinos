@@ -37,9 +37,12 @@ describe('parsearPlantilla', () => {
 
   it('perdona tildes, mayúsculas, sinónimos y viñetas', () => {
     const { campos } = parsearPlantilla(
-      ['- CIRCUITO: Cerro Negro', '* Dificultad: avanzado', 'Tipo de acceso: Arancelado', 'Ciudad: Anillaco'].join(
-        '\n',
-      ),
+      [
+        '- CIRCUITO: Cerro Negro',
+        '* Dificultad: avanzado',
+        'Tipo de acceso: Arancelado',
+        'Ciudad: Anillaco',
+      ].join('\n'),
     );
     expect(campos.name).toBe('Cerro Negro');
     expect(campos.difficulty).toBe('dificil');
@@ -58,9 +61,13 @@ describe('parsearPlantilla', () => {
 
   it('ignora renglones vacíos, saludos y texto suelto', () => {
     const { campos, ignoradas } = parsearPlantilla(
-      ['Hola! te paso los datos', 'Nombre: La Cantera', 'Localidad:', 'Desnivel: -', 'gracias'].join(
-        '\n',
-      ),
+      [
+        'Hola! te paso los datos',
+        'Nombre: La Cantera',
+        'Localidad:',
+        'Desnivel: -',
+        'gracias',
+      ].join('\n'),
     );
     expect(campos).toEqual({ name: 'La Cantera' });
     // "Hola! te paso los datos" y "gracias" no tienen ":", no cuentan como campos

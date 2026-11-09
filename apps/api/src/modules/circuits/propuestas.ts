@@ -66,7 +66,10 @@ export function propuestasRoutes(config: Config, service: AdminService) {
 
         const parsed = createFieldsSchema.safeParse(fields);
         if (!parsed.success) {
-          throw badRequest('CAMPOS_INVALIDOS', parsed.error.issues[0]?.message ?? 'Datos inválidos');
+          throw badRequest(
+            'CAMPOS_INVALIDOS',
+            parsed.error.issues[0]?.message ?? 'Datos inválidos',
+          );
         }
         validarAlta(parsed.data, files.gpx !== undefined);
 
@@ -101,9 +104,14 @@ export function propuestasRoutes(config: Config, service: AdminService) {
               '',
               `Revisalo en ${config.APP_URL}/admin`,
             ].join('\n'),
-          ).catch((error: unknown) => request.log.error({ error }, 'no se pudo avisar la propuesta'));
+          ).catch((error: unknown) =>
+            request.log.error({ error }, 'no se pudo avisar la propuesta'),
+          );
         } else {
-          request.log.warn({ circuito: parsed.data.name }, 'sin PROPUESTAS_EMAIL: la propuesta no se avisa');
+          request.log.warn(
+            { circuito: parsed.data.name },
+            'sin PROPUESTAS_EMAIL: la propuesta no se avisa',
+          );
         }
 
         return reply.status(201).send(creado);

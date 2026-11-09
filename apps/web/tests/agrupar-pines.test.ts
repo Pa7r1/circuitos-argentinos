@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { agruparPines, type PuntoAgrupable } from '../src/lib/agrupar-pines';
 
-const p = (nombre: string, x: number, y: number): PuntoAgrupable<string> => ({ item: nombre, x, y });
+const p = (nombre: string, x: number, y: number): PuntoAgrupable<string> => ({
+  item: nombre,
+  x,
+  y,
+});
 
 /** Los grupos salen en orden de proceso: para comparar, se ordenan por tamaño y nombre. */
 function nombres(grupos: { items: string[] }[]) {

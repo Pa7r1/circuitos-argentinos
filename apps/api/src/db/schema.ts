@@ -126,7 +126,10 @@ export const circuits = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check('circuits_difficulty_check', sql`${t.difficulty} in ('facil','intermedio','dificil','extremo')`),
+    check(
+      'circuits_difficulty_check',
+      sql`${t.difficulty} in ('facil','intermedio','dificil','extremo')`,
+    ),
     check('circuits_access_type_check', sql`${t.accessType} in ('libre','con_permiso','pago')`),
     /*
      * `propuesto` es lo que manda la comunidad y todavía no se revisó; `rechazado`

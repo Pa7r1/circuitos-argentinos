@@ -110,7 +110,9 @@ export function authRepository(db: Db) {
      */
     async deleteById(userId: string): Promise<void> {
       await db.transaction(async (tx) => {
-        await tx.execute(sql`UPDATE circuits SET contact_phone = NULL WHERE created_by = ${userId}`);
+        await tx.execute(
+          sql`UPDATE circuits SET contact_phone = NULL WHERE created_by = ${userId}`,
+        );
         await tx.execute(sql`DELETE FROM users WHERE id = ${userId}`);
       });
     },
@@ -121,16 +123,16 @@ export function authRepository(db: Db) {
      * de la contraseña ni el join con disciplinas.
      */
     async roleById(id: string): Promise<AuthUser['role'] | null> {
-      const rows = (await db.execute(
-        sql`SELECT role FROM users WHERE id = ${id}`,
-      )) as unknown as { role: AuthUser['role'] }[];
+      const rows = (await db.execute(sql`SELECT role FROM users WHERE id = ${id}`)) as unknown as {
+        role: AuthUser['role'];
+      }[];
       return rows[0]?.role ?? null;
     },
 
     async countUsers(): Promise<number> {
-      const rows = (await db.execute(
-        sql`SELECT count(*)::int AS total FROM users`,
-      )) as unknown as { total: number }[];
+      const rows = (await db.execute(sql`SELECT count(*)::int AS total FROM users`)) as unknown as {
+        total: number;
+      }[];
       return rows[0]?.total ?? 0;
     },
   };

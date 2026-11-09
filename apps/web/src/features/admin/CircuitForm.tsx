@@ -51,9 +51,7 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
 
   // Desde Relive o Strava no se puede exportar el GPX, así que el camino del
   // enlace es el habitual y viene elegido de entrada.
-  const [origen, setOrigen] = useState<'enlace' | 'gpx'>(
-    editing?.hasTrack ? 'gpx' : 'enlace',
-  );
+  const [origen, setOrigen] = useState<'enlace' | 'gpx'>(editing?.hasTrack ? 'gpx' : 'enlace');
   const [externalMapUrl, setExternalMapUrl] = useState(editing?.externalMapUrl ?? '');
   const [punto, setPunto] = useState<[number, number] | null>(
     editing ? editing.startPoint.coordinates : null,
@@ -309,7 +307,9 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
               aria-pressed={origen === valor}
               onClick={() => setOrigen(valor)}
               className={`min-h-11 flex-1 rounded-md text-sm font-medium transition-colors ${
-                origen === valor ? 'bg-white/15 text-white shadow-card' : 'text-white/60 hover:text-white'
+                origen === valor
+                  ? 'bg-white/15 text-white shadow-card'
+                  : 'text-white/60 hover:text-white'
               }`}
             >
               {texto}
@@ -333,7 +333,8 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
               mapaExterno ? (
                 mapaExterno.embedUrl ? (
                   <span className="font-medium text-green-400">
-                    Reconocí {mapaExterno.providerName}: el recorrido se va a ver dentro de la ficha.
+                    Reconocí {mapaExterno.providerName}: el recorrido se va a ver dentro de la
+                    ficha.
                   </span>
                 ) : (
                   <span className="text-white/65">

@@ -83,7 +83,9 @@ describe('registro de usuarios', () => {
   });
 
   it('rechaza contraseñas cortas y emails inválidos', async () => {
-    expect((await register({ name: 'Ana', email: 'a@b.com', password: 'corta' })).statusCode).toBe(400);
+    expect((await register({ name: 'Ana', email: 'a@b.com', password: 'corta' })).statusCode).toBe(
+      400,
+    );
     // larga pero de las de siempre
     expect(
       (await register({ name: 'Ana', email: 'a@b.com', password: 'Password12345' })).statusCode,
@@ -240,13 +242,21 @@ describe('separación de permisos', () => {
     const token = app.jwt.sign({ sub: id, role: 'admin', name: 'Ex Jefa' });
     const cabeceras = { authorization: `Bearer ${token}` };
 
-    const antes = await app.inject({ method: 'GET', url: '/api/v1/admin/circuits', headers: cabeceras });
+    const antes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/circuits',
+      headers: cabeceras,
+    });
     expect(antes.statusCode).toBe(200);
 
     // se le quita el rol; el token sigue siendo válido y sigue diciendo "admin"
     await client.unsafe(`UPDATE users SET role = 'user' WHERE email = '${email}'`);
 
-    const despues = await app.inject({ method: 'GET', url: '/api/v1/admin/circuits', headers: cabeceras });
+    const despues = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/circuits',
+      headers: cabeceras,
+    });
     expect(despues.statusCode).toBe(403);
   });
 
@@ -378,8 +388,11 @@ describe('recuperar la contraseña', () => {
   };
 
   const restablecer = (token: string, password: string) =>
-    app.inject({ method: 'POST', url: '/api/v1/auth/reset-password', payload: { token, password } });
-
+    app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/reset-password',
+      payload: { token, password },
+    });
 
   it('responde igual con un email registrado y con uno que no existe', async () => {
     const existente = await pedirEnlace(EMAIL);
@@ -439,9 +452,15 @@ describe('borrar la cuenta', () => {
     const token = app.jwt.sign({ sub: filas[0]!.id, role: 'user', name: 'Chau' });
     const cabeceras = { authorization: `Bearer ${token}` };
 
-    expect((await app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: cabeceras })).statusCode).toBe(200);
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: cabeceras })).statusCode,
+    ).toBe(200);
 
-    const borrado = await app.inject({ method: 'DELETE', url: '/api/v1/auth/me', headers: cabeceras });
+    const borrado = await app.inject({
+      method: 'DELETE',
+      url: '/api/v1/auth/me',
+      headers: cabeceras,
+    });
     expect(borrado.statusCode).toBe(204);
 
     // el JWT sigue bien firmado, pero la cuenta ya no está

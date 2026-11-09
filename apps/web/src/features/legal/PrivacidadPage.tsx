@@ -11,8 +11,7 @@ export function PrivacidadPage() {
       <p>
         Esta política explica qué datos personales se recogen en Circuitos Argentinos, para qué se
         usan y cómo ejercer tus derechos. Se rige por la{' '}
-        <strong>Ley 25.326 de Protección de los Datos Personales</strong> de la República
-        Argentina.
+        <strong>Ley 25.326 de Protección de los Datos Personales</strong> de la República Argentina.
       </p>
 
       <h2>Quién es responsable</h2>
@@ -24,14 +23,14 @@ export function PrivacidadPage() {
       <h2>Qué datos se guardan</h2>
       <ul>
         <li>
-          <strong>De tu cuenta</strong>: nombre, email, la disciplina que elegiste y la fecha en
-          que aceptaste los términos. La contraseña <strong>no</strong> se guarda: se guarda un
-          hash bcrypt, del que no se puede volver a la contraseña original.
+          <strong>De tu cuenta</strong>: nombre, email, la disciplina que elegiste y la fecha en que
+          aceptaste los términos. La contraseña <strong>no</strong> se guarda: se guarda un hash
+          bcrypt, del que no se puede volver a la contraseña original.
         </li>
         <li>
           <strong>Registros técnicos</strong>: el servidor anota los pedidos que recibe (fecha,
-          dirección IP, ruta) para poder investigar errores y abusos. No se registran los cuerpos
-          de los pedidos ni las contraseñas.
+          dirección IP, ruta) para poder investigar errores y abusos. No se registran los cuerpos de
+          los pedidos ni las contraseñas.
         </li>
         <li>
           <strong>Lo que cargue el administrador</strong>: los circuitos, sus fotos y sus archivos
@@ -39,11 +38,11 @@ export function PrivacidadPage() {
           exacto de quien lo grabó.
         </li>
         <li>
-          <strong>Si proponés un circuito</strong>: los datos del circuito, las fotos que subas y
-          un <strong>teléfono de contacto</strong>. El teléfono se usa solo para escribirte si
-          falta algún dato o hay que corregir algo, <strong>no se publica</strong> en el mapa ni
-          en la ficha, y solo lo ve el administrador. Si borrás tu cuenta se elimina; el circuito,
-          si ya se publicó, queda en el mapa sin ningún dato tuyo.
+          <strong>Si proponés un circuito</strong>: los datos del circuito, las fotos que subas y un{' '}
+          <strong>teléfono de contacto</strong>. El teléfono se usa solo para escribirte si falta
+          algún dato o hay que corregir algo, <strong>no se publica</strong> en el mapa ni en la
+          ficha, y solo lo ve el administrador. Si borrás tu cuenta se elimina; el circuito, si ya
+          se publicó, queda en el mapa sin ningún dato tuyo.
         </li>
       </ul>
 
@@ -51,14 +50,14 @@ export function PrivacidadPage() {
       <p>
         Si le das permiso al navegador, el mapa usa tu ubicación para centrarse y ordenar los
         circuitos por cercanía. Ese cálculo pasa <strong>dentro de tu dispositivo</strong>: la
-        ubicación no se manda al servidor ni queda guardada en ninguna parte. Podés usar el mapa
-        sin dar ese permiso.
+        ubicación no se manda al servidor ni queda guardada en ninguna parte. Podés usar el mapa sin
+        dar ese permiso.
       </p>
 
       <h2>Almacenamiento en tu navegador</h2>
       <p>
-        No se usan cookies de seguimiento, ni analítica, ni publicidad, ni herramientas de
-        terceros que te perfilen. El sitio guarda dos cosas en el almacenamiento local de tu propio
+        No se usan cookies de seguimiento, ni analítica, ni publicidad, ni herramientas de terceros
+        que te perfilen. El sitio guarda dos cosas en el almacenamiento local de tu propio
         navegador: <strong>tu sesión</strong> (para no pedirte la contraseña en cada visita) y una
         marca de qué recorridos guiados ya viste. Se borran al cerrar sesión o al limpiar los datos
         del navegador desde su configuración.
@@ -78,9 +77,9 @@ export function PrivacidadPage() {
       <p>
         Para funcionar, el sitio se apoya en proveedores que procesan datos por cuenta del
         responsable: <strong>Neon</strong> (base de datos), <strong>Render</strong> (servidor de la
-        API), <strong>Cloudflare</strong> (publicación del sitio) y <strong>Resend</strong>{' '}
-        (envío del correo de recuperación, que recibe tu dirección solo cuando pedís uno). Algunos
-        tienen servidores fuera de la Argentina.
+        API), <strong>Cloudflare</strong> (publicación del sitio) y <strong>Resend</strong> (envío
+        del correo de recuperación, que recibe tu dirección solo cuando pedís uno). Algunos tienen
+        servidores fuera de la Argentina.
       </p>
 
       <h2>Cuánto tiempo</h2>
@@ -112,8 +111,8 @@ export function PrivacidadPage() {
 
       <h2>Seguridad</h2>
       <p>
-        Todo el tráfico viaja cifrado por HTTPS, las contraseñas se guardan con bcrypt y el acceso
-        a la ficha completa exige una sesión válida. Ninguna medida es infalible: si detectamos un
+        Todo el tráfico viaja cifrado por HTTPS, las contraseñas se guardan con bcrypt y el acceso a
+        la ficha completa exige una sesión válida. Ninguna medida es infalible: si detectamos un
         incidente que te afecte, te lo vamos a informar.
       </p>
 

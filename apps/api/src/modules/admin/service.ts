@@ -11,12 +11,22 @@ import { uniqueSlug } from '../../lib/slug.js';
 import type { AdminRepository, CircuitUpdateSets, ListAllOptions } from './repository.js';
 
 const IMAGE_TYPES: { ext: string; mime: string; matches: (b: Buffer) => boolean }[] = [
-  { ext: 'jpg', mime: 'image/jpeg', matches: (b) => b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) },
-  { ext: 'png', mime: 'image/png', matches: (b) => b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])) },
+  {
+    ext: 'jpg',
+    mime: 'image/jpeg',
+    matches: (b) => b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])),
+  },
+  {
+    ext: 'png',
+    mime: 'image/png',
+    matches: (b) => b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])),
+  },
   {
     ext: 'webp',
     mime: 'image/webp',
-    matches: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP',
+    matches: (b) =>
+      b.subarray(0, 4).toString('latin1') === 'RIFF' &&
+      b.subarray(8, 12).toString('latin1') === 'WEBP',
   },
 ];
 
@@ -47,7 +57,8 @@ export function adminService(
     const result: { disciplineId?: number; provinceId?: number } = {};
     if (discipline !== undefined) {
       const id = await repo.disciplineIdBySlug(discipline);
-      if (id === null) throw badRequest('DISCIPLINA_INVALIDA', `Disciplina desconocida: ${discipline}`);
+      if (id === null)
+        throw badRequest('DISCIPLINA_INVALIDA', `Disciplina desconocida: ${discipline}`);
       result.disciplineId = id;
     }
     if (province !== undefined) {

@@ -85,7 +85,6 @@ export function Tour({
 
   useLayoutEffect(() => {
     setUtiles(pasos.filter((p) => !p.ancla || visible(buscar(p.ancla))));
-
   }, []);
 
   const paso = utiles?.[i];
@@ -217,11 +216,7 @@ export function Tour({
               Atrás
             </Button>
           )}
-          <Button
-            variante="primary"
-            tamano="sm"
-            onClick={() => (ultimo ? cerrar() : setI(i + 1))}
-          >
+          <Button variante="primary" tamano="sm" onClick={() => (ultimo ? cerrar() : setI(i + 1))}>
             {ultimo ? 'Entendido' : 'Siguiente'}
           </Button>
         </div>

@@ -63,7 +63,9 @@ describe('loadConfig · variables opcionales en blanco', () => {
   });
 
   it('con valor real, se conserva', () => {
-    expect(loadConfig({ ...CON_CORS, RESEND_API_KEY: 're_abc123' }).RESEND_API_KEY).toBe('re_abc123');
+    expect(loadConfig({ ...CON_CORS, RESEND_API_KEY: 're_abc123' }).RESEND_API_KEY).toBe(
+      're_abc123',
+    );
   });
 
   it('EMAIL_FROM y APP_URL vacías caen a su valor por defecto', () => {

@@ -179,7 +179,12 @@ export function adminRepository(db: Db) {
       const schedules = (await db.execute(sql`
         SELECT day_of_week, opens, closes, note FROM circuit_schedules
         WHERE circuit_id = ${id} ORDER BY day_of_week ASC
-      `)) as unknown as { day_of_week: number; opens: string | null; closes: string | null; note: string | null }[];
+      `)) as unknown as {
+        day_of_week: number;
+        opens: string | null;
+        closes: string | null;
+        note: string | null;
+      }[];
       const media = (await db.execute(sql`
         SELECT url, kind, position FROM circuit_media
         WHERE circuit_id = ${id} ORDER BY position ASC

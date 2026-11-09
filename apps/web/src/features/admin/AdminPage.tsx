@@ -71,8 +71,7 @@ function IconoTacho() {
 }
 
 /** El listado guarda slugs; en pantalla van los nombres de siempre. */
-const nombreDisciplina = (slug: string) =>
-  DISCIPLINES.find((d) => d.slug === slug)?.name ?? slug;
+const nombreDisciplina = (slug: string) => DISCIPLINES.find((d) => d.slug === slug)?.name ?? slug;
 const nombreProvincia = (slug: string) => PROVINCES.find((p) => p.slug === slug)?.name ?? slug;
 
 /**
@@ -134,7 +133,9 @@ function LoginForm() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             error={error ?? undefined}
-            adorno={<VerPassword visible={verPassword} onToggle={() => setVerPassword((v) => !v)} />}
+            adorno={
+              <VerPassword visible={verPassword} onToggle={() => setVerPassword((v) => !v)} />
+            }
           />
           <Button type="submit" variante="primary" tamano="lg" ancho disabled={mutation.isPending}>
             {mutation.isPending ? 'Ingresando…' : 'Ingresar'}
@@ -161,8 +162,8 @@ function SinPermisos({ nombre }: { nombre: string }) {
       <div className="tarjeta p-6">
         <h1 className="mb-2 titulo text-xl">No tenés acceso al panel</h1>
         <p className="mb-6 text-sm text-white/65">
-          Entraste como <strong className="text-white">{nombre}</strong>, una cuenta sin
-          permisos de administración.
+          Entraste como <strong className="text-white">{nombre}</strong>, una cuenta sin permisos de
+          administración.
         </p>
         <Button variante="primary" tamano="lg" ancho onClick={() => clearSession()}>
           Entrar con otra cuenta
@@ -416,7 +417,9 @@ export function AdminPage() {
           </div>
         )}
         {isError && (
-          <p className="rounded-xl border border-red-400/30 bg-red-500/12 p-3 text-red-200">No se pudo cargar el listado.</p>
+          <p className="rounded-xl border border-red-400/30 bg-red-500/12 p-3 text-red-200">
+            No se pudo cargar el listado.
+          </p>
         )}
         {!isPending && visibles.length === 0 && (
           <div className="tarjeta px-4 py-10 text-center">
@@ -599,8 +602,8 @@ export function AdminPage() {
         {porArchivar && (
           <Modal title="¿Archivar este circuito?" onClose={() => setPorArchivar(null)}>
             <p className="mb-1 text-white/80">
-              <strong className="font-semibold text-white">{porArchivar.name}</strong> va a dejar
-              de verse en el mapa.
+              <strong className="font-semibold text-white">{porArchivar.name}</strong> va a dejar de
+              verse en el mapa.
             </p>
             <p className="mb-5 text-sm text-white/55">
               No se borra nada: podés volver a publicarlo cuando quieras desde el filtro

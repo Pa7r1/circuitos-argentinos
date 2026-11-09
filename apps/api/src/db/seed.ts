@@ -47,8 +47,14 @@ export const ADMIN_EMAIL = 'admin@circuitos.com';
 export async function runSeed(url: string, adminPasswordHash?: string): Promise<void> {
   const { db, client } = createDb(url);
   try {
-    await db.insert(disciplines).values(DISCIPLINES.map((d) => ({ ...d }))).onConflictDoNothing();
-    await db.insert(provinces).values(PROVINCES.map((p) => ({ ...p }))).onConflictDoNothing();
+    await db
+      .insert(disciplines)
+      .values(DISCIPLINES.map((d) => ({ ...d })))
+      .onConflictDoNothing();
+    await db
+      .insert(provinces)
+      .values(PROVINCES.map((p) => ({ ...p })))
+      .onConflictDoNothing();
 
     const { track, start, points } = sampleTrackWkt();
     const gpxUrl = '/api/v1/circuits/quebrada-del-condor/gpx';

@@ -52,14 +52,16 @@ describe('resolveExternalMap', () => {
   });
 
   it('el idioma se ignora en cualquier proveedor, y no se come rutas de dos letras', () => {
-    expect(resolveExternalMap('https://www.relive.com/fr/view/abc123')?.providerName).toBe('Relive');
+    expect(resolveExternalMap('https://www.relive.com/fr/view/abc123')?.providerName).toBe(
+      'Relive',
+    );
     expect(resolveExternalMap('https://www.komoot.com/es-es/tour/123456')?.embedUrl).toBe(
       'https://www.komoot.com/tour/123456/embed',
     );
     // "maps" no es un idioma: si se recortara, Google My Maps dejaría de reconocerse
-    expect(
-      resolveExternalMap('https://www.google.com/maps/d/viewer?mid=xyz')?.providerId,
-    ).toBe('google-my-maps');
+    expect(resolveExternalMap('https://www.google.com/maps/d/viewer?mid=xyz')?.providerId).toBe(
+      'google-my-maps',
+    );
   });
 
   it('saca la URL del código de inserción pegado entero', () => {

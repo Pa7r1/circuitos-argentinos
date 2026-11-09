@@ -111,8 +111,7 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
   const circuits = circuitsService(circuitsRepo);
   const admin = adminService(config, adminRepo, () => auth.countUsers());
 
-  const prohibido = () =>
-    new DomainError(403, 'PROHIBIDO', 'Necesitás permisos de administrador');
+  const prohibido = () => new DomainError(403, 'PROHIBIDO', 'Necesitás permisos de administrador');
 
   /**
    * Solo administradores.

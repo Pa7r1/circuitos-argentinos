@@ -500,7 +500,9 @@ export function MapPage() {
         !avisoUbicacionCerrado &&
         permiso !== 'granted' &&
         permiso !== 'desconocido' && (
-          <div className={`hoja flotante absolute ${PANEL_SOBRE_EL_PIE} left-1/2 z-[500] w-[90%] max-w-sm -translate-x-1/2 rounded-2xl p-4`}>
+          <div
+            className={`hoja flotante absolute ${PANEL_SOBRE_EL_PIE} left-1/2 z-[500] w-[90%] max-w-sm -translate-x-1/2 rounded-2xl p-4`}
+          >
             <p className="mb-3 text-sm text-white/80">
               {permiso === 'denied'
                 ? 'Tenés la ubicación bloqueada para este sitio. Se habilita desde el candado de la barra de direcciones, y sirve para ordenar los circuitos por cercanía.'
@@ -564,7 +566,9 @@ export function MapPage() {
         sitio está roto.
       */}
       {isError && (
-        <div className={`hoja flotante absolute ${PANEL_SOBRE_EL_PIE} left-1/2 z-[500] w-[90%] max-w-sm -translate-x-1/2 rounded-2xl p-4 text-center`}>
+        <div
+          className={`hoja flotante absolute ${PANEL_SOBRE_EL_PIE} left-1/2 z-[500] w-[90%] max-w-sm -translate-x-1/2 rounded-2xl p-4 text-center`}
+        >
           <p className="mb-1 text-sm font-semibold text-white">No pudimos traer los circuitos</p>
           <p className="mb-3 text-sm text-white/70">
             Puede ser tu conexión, o que el servidor se esté despertando.
@@ -576,7 +580,9 @@ export function MapPage() {
       )}
 
       {!isPending && !isError && (allCircuits?.length ?? 0) === 0 && (
-        <div className={`hoja flotante absolute ${PANEL_SOBRE_EL_PIE} left-1/2 z-[500] w-[90%] max-w-sm -translate-x-1/2 rounded-2xl p-4 text-center`}>
+        <div
+          className={`hoja flotante absolute ${PANEL_SOBRE_EL_PIE} left-1/2 z-[500] w-[90%] max-w-sm -translate-x-1/2 rounded-2xl p-4 text-center`}
+        >
           <p className="mb-1 text-sm font-semibold text-white">Todavía no hay circuitos</p>
           <p className="text-sm text-white/70">
             Estamos cargando los primeros. Volvé en unos días y va a haber dónde andar.
@@ -586,7 +592,9 @@ export function MapPage() {
 
       {/* sin resultados dentro del radio buscado */}
       {place && !isPending && !isError && circuits.length === 0 && (
-        <div className={`hoja flotante absolute ${PANEL_SOBRE_EL_PIE} left-1/2 z-[500] w-[90%] max-w-sm -translate-x-1/2 rounded-2xl p-4 text-center`}>
+        <div
+          className={`hoja flotante absolute ${PANEL_SOBRE_EL_PIE} left-1/2 z-[500] w-[90%] max-w-sm -translate-x-1/2 rounded-2xl p-4 text-center`}
+        >
           <p className="mb-3 text-sm text-white/80">
             No hay circuitos a menos de {Math.round(radiusM / 1000)} km de{' '}
             <strong className="font-semibold text-white">{place.name}</strong>.
