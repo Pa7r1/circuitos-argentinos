@@ -1,0 +1,5 @@
+# Commits de formato puro: git blame los saltea con
+# git config blame.ignoreRevsFile .git-blame-ignore-revs (GitHub lo aplica solo).
+
+# style: formatear todo el repo con prettier
+4462d70942a90e4db68c18f13abe2a28c6f178ff
