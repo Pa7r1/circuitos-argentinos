@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveExternalMap } from '@circuitos/shared';
+import { resolveExternalMap } from '../src/index.js';
 
 describe('resolveExternalMap', () => {
   it('embebe Relive con /embed, no con la URL que comparte la app', () => {

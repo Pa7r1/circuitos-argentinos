@@ -32,6 +32,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # el bundle de la API (tsup) y el de la web (vite) fallan por motivos que el
+      # typecheck no ve; sin este paso aparecían recién en el deploy
+      - run: pnpm build
