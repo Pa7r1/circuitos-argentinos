@@ -1,6 +1,7 @@
 {
   "name": "circuitos-argentinos",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "version": "0.1.0",
   "description": "PWA para descubrir circuitos off-road (enduro, motocross, MTB) en Argentina",
