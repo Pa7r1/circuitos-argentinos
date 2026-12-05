@@ -50,6 +50,9 @@ export function authService(repo: AuthRepository) {
   return {
     async register(input: RegisterRequest): Promise<AuthUser> {
       const email = normalizeEmail(input.email);
+      // se hashea antes de mirar si existe: rechazar sin hashear tardaba cero
+      // y el tiempo delataba lo que el mensaje calla
+      const passwordHash = await bcrypt.hash(input.password, 12);
       if (await repo.findByEmail(email)) {
         /*
          * El mensaje no nombra la causa a propósito. "Ya existe una cuenta con
@@ -67,7 +70,7 @@ export function authService(repo: AuthRepository) {
       const user = await repo.create({
         name: input.name.trim(),
         email,
-        passwordHash: await bcrypt.hash(input.password, 12),
+        passwordHash,
         disciplineSlug: input.discipline,
       });
       return perfil(user);

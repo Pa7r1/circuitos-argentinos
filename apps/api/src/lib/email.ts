@@ -24,26 +24,30 @@ export async function enviarEmail(
     return;
   }
 
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${config.RESEND_API_KEY}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: config.EMAIL_FROM,
-      to: destino,
-      subject: asunto,
-      text: cuerpo,
-    }),
-  });
-
-  if (!res.ok) {
-    /*
-     * Se registra y no se propaga: quien pidió recuperar la contraseña recibe la
-     * misma respuesta siempre, exista o no la cuenta, y un 500 acá delataría que
-     * el email sí estaba registrado.
-     */
-    log.error({ status: res.status, detalle: await res.text() }, 'no se pudo enviar el correo');
+  /*
+   * Ningún fallo se propaga, ni la respuesta de error de Resend ni un corte de
+   * red: quien pidió recuperar la contraseña recibe la misma respuesta siempre,
+   * exista o no la cuenta, y un 500 acá delataría que el email sí estaba
+   * registrado.
+   */
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${config.RESEND_API_KEY}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: config.EMAIL_FROM,
+        to: destino,
+        subject: asunto,
+        text: cuerpo,
+      }),
+    });
+    if (!res.ok) {
+      log.error({ status: res.status, detalle: await res.text() }, 'no se pudo enviar el correo');
+    }
+  } catch (error) {
+    log.error({ error }, 'no se pudo contactar al proveedor de correo');
   }
 }

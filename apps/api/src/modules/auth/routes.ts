@@ -82,25 +82,32 @@ export function authRoutes(config: Config, service: AuthService) {
      * Siempre 204, exista o no la cuenta. Si contestara distinto sería la forma
      * más cómoda de averiguar quién está registrado, justo lo que se cerró en el
      * registro y en el login.
+     *
+     * Y siempre igual de rápido: guardar el token y llamar a Resend solo pasa
+     * cuando la cuenta existe, y con la base en otro continente eso son cientos
+     * de ms que también delatan. Por eso el trabajo sigue después de contestar.
      */
     typed.post(
       '/forgot-password',
       { ...RATE_LIMIT_ENTRADA, schema: { body: z.object({ email: emailSchema }) } },
       async (request, reply) => {
-        const pedido = await service.startPasswordReset(request.body.email);
-        if (pedido) {
+        const { email } = request.body;
+        const log = request.log;
+        void (async () => {
+          const pedido = await service.startPasswordReset(email);
+          if (!pedido) return;
           const enlace = `${config.APP_URL}/restablecer?token=${pedido.token}`;
           await enviarEmail(
             config,
-            request.log,
-            request.body.email,
+            log,
+            email,
             'Cambiar tu contraseña de Circuitos Argentinos',
             `Hola ${pedido.name}:\n\n` +
               `Pediste cambiar tu contraseña. Entrá acá y elegí una nueva:\n\n${enlace}\n\n` +
               `El enlace sirve por una hora y una sola vez. Si no fuiste vos, ignorá este correo: ` +
               `tu contraseña sigue siendo la misma.`,
           );
-        }
+        })().catch((error: unknown) => log.error({ error }, 'no se pudo iniciar la recuperación'));
         return reply.status(204).send();
       },
     );

@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { AuthResponse, LoginResponse } from '@circuitos/shared';
 import { buildApp } from '../src/app.js';
@@ -382,7 +382,9 @@ describe('recuperar la contraseña', () => {
     return res;
   };
 
-  const tokenDelCorreo = () => {
+  /** El correo sale después de contestar, así que hay que esperarlo. */
+  const tokenDelCorreo = async () => {
+    await vi.waitFor(() => expect(correos).toHaveLength(1));
     const enlace = /token=([\w-]+)/.exec(correos[0]?.text ?? '');
     return enlace?.[1] ?? '';
   };
@@ -395,19 +397,25 @@ describe('recuperar la contraseña', () => {
     });
 
   it('responde igual con un email registrado y con uno que no existe', async () => {
-    const existente = await pedirEnlace(EMAIL);
     const inventado = await pedirEnlace('fantasma@ejemplo.com');
+    correos = [];
+    const existente = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/forgot-password',
+      payload: { email: EMAIL },
+    });
     expect(existente.statusCode).toBe(204);
     expect(inventado.statusCode).toBe(204);
     expect(existente.body).toBe(inventado.body);
-    // y al inexistente no se le manda nada
-    expect(correos).toHaveLength(0);
+    // llega un solo correo, el de la cuenta que existe: al inexistente no se le manda nada
+    await vi.waitFor(() => expect(correos).toHaveLength(1));
+    expect(correos[0]?.to).toBe(EMAIL);
   });
 
   it('cambia la contraseña con el enlace del correo y el token queda consumido', async () => {
     await pedirEnlace(EMAIL);
+    const token = await tokenDelCorreo();
     expect(correos[0]?.to).toBe(EMAIL);
-    const token = tokenDelCorreo();
     expect(token.length).toBeGreaterThan(20);
 
     expect((await restablecer(token, PASSWORD_NUEVA)).statusCode).toBe(204);
@@ -424,7 +432,7 @@ describe('recuperar la contraseña', () => {
     expect((await restablecer('token-que-nunca-existio', PASSWORD_NUEVA)).statusCode).toBe(400);
 
     await pedirEnlace(EMAIL);
-    const token = tokenDelCorreo();
+    const token = await tokenDelCorreo();
     await client.unsafe(`UPDATE users SET reset_expires_at = now() - interval '1 minute'
                          WHERE email = '${EMAIL}'`);
     expect((await restablecer(token, 'clave-vencida-9')).statusCode).toBe(400);
@@ -432,9 +440,9 @@ describe('recuperar la contraseña', () => {
 
   it('pedir un enlace nuevo invalida el anterior', async () => {
     await pedirEnlace(EMAIL);
-    const viejo = tokenDelCorreo();
+    const viejo = await tokenDelCorreo();
     await pedirEnlace(EMAIL);
-    const nuevo = tokenDelCorreo();
+    const nuevo = await tokenDelCorreo();
     expect(nuevo).not.toBe(viejo);
     expect((await restablecer(viejo, 'clave-del-viejo-1')).statusCode).toBe(400);
     expect((await restablecer(nuevo, 'clave-del-nuevo-1')).statusCode).toBe(204);
