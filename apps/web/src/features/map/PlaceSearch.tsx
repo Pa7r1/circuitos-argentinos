@@ -107,7 +107,7 @@ export function PlaceSearch({
             ))}
           </ul>
           {places && places.length > 0 && (
-            <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-white/45">
+            <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-white/55">
               Localidades: Georef · datos.gob.ar
             </p>
           )}

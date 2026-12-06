@@ -196,7 +196,7 @@ function Peaje({ onEntrar }: { onEntrar: () => void }) {
       </Link>
       {/* acá se le pide a alguien que se registre: los términos que va a aceptar
           tienen que estar a un toque */}
-      <PieSitio className="mt-6 justify-center text-xs text-white/40" />
+      <PieSitio className="mt-6 justify-center text-xs text-white/50" />
     </main>
   );
 }
@@ -528,7 +528,7 @@ export function CircuitPage() {
 
       {/* la barra de acciones es fija abajo: el pie necesita su propio hueco para
           no quedar debajo */}
-      <PieSitio className="justify-center px-4 pt-8 pb-28 text-xs text-white/40" />
+      <PieSitio className="justify-center px-4 pt-8 pb-28 text-xs text-white/50" />
 
       {verTour && (
         <Tour

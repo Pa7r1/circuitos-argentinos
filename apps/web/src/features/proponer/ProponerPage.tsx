@@ -36,7 +36,7 @@ const BOTON_ARCHIVO =
   'inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition-[background-color] duration-[var(--duracion-rapida)] hover:bg-white/16 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-400';
 
 const textareaClass =
-  'scroll-mb-28 w-full rounded-xl bg-white/8 px-3 py-2.5 text-base text-white ring-1 ring-white/12 transition-[background-color,box-shadow] duration-[var(--duracion-rapida)] focus:bg-white/12 focus:ring-2 focus:ring-brand-400 focus:outline-none placeholder:text-white/40';
+  'scroll-mb-28 w-full rounded-xl bg-white/8 px-3 py-2.5 text-base text-white ring-1 ring-white/12 transition-[background-color,box-shadow] duration-[var(--duracion-rapida)] focus:bg-white/12 focus:ring-2 focus:ring-brand-400 focus:outline-none placeholder:text-white/55';
 
 /** Campo de texto largo. El mismo marco que `Field`, con la ayuda debajo. */
 function CampoLargo({
@@ -384,7 +384,7 @@ export function ProponerPage() {
         >
           ← Volver al mapa
         </Link>
-        <PieSitio className="mt-6 justify-center text-xs text-white/40" />
+        <PieSitio className="mt-6 justify-center text-xs text-white/50" />
 
         {pedirCuenta && (
           <AuthModal
@@ -413,7 +413,7 @@ export function ProponerPage() {
             Volver al mapa
           </ButtonLink>
         </div>
-        <PieSitio className="mt-6 justify-center text-xs text-white/40" />
+        <PieSitio className="mt-6 justify-center text-xs text-white/50" />
       </main>
     );
   }
