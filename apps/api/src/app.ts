@@ -17,6 +17,7 @@ import { circuitsRepository } from './modules/circuits/repository.js';
 import { propuestasRoutes } from './modules/circuits/propuestas.js';
 import { circuitsRoutes, mediaRoutes } from './modules/circuits/routes.js';
 import { circuitsService } from './modules/circuits/service.js';
+import { crearCacheDeFotos } from './lib/media-cache.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -73,7 +74,8 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
   await app.register(multipart, {
     attachFieldsToBody: 'keyValues',
-    limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 20 },
+    // dos archivos: la foto y su miniatura (campo `mini`). 5 MB es por archivo
+    limits: { fileSize: 5 * 1024 * 1024, files: 2, fields: 20 },
   });
 
   /*
@@ -108,8 +110,16 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
   const circuitsRepo = circuitsRepository(db);
   const adminRepo = adminRepository(db);
   const auth = authService(authRepository(db));
-  const circuits = circuitsService(circuitsRepo);
-  const admin = adminService(config, adminRepo, () => auth.countUsers());
+  const fotos = crearCacheDeFotos();
+  const circuits = circuitsService(circuitsRepo, fotos);
+  // el panel vacía el caché al retirar o archivar algo: una foto que dejó de ser
+  // pública no puede seguir saliendo diez minutos más
+  const admin = adminService(
+    config,
+    adminRepo,
+    () => auth.countUsers(),
+    () => fotos.clear(),
+  );
 
   const prohibido = () => new DomainError(403, 'PROHIBIDO', 'Necesitás permisos de administrador');
 

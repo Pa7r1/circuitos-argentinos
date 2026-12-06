@@ -406,13 +406,14 @@ export function adminRepository(db: Db) {
       kind: string,
       data: Buffer,
       contentType: string,
+      thumb: Buffer | null,
     ): Promise<void> {
       await db.execute(sql`
-        INSERT INTO circuit_media (circuit_id, url, kind, position, data, content_type)
+        INSERT INTO circuit_media (circuit_id, url, kind, position, data, content_type, thumb)
         VALUES (
           ${circuitId}, ${url}, ${kind},
           (SELECT COALESCE(MAX(position) + 1, 0) FROM circuit_media WHERE circuit_id = ${circuitId}),
-          ${data}, ${contentType}
+          ${data}, ${contentType}, ${thumb}
         )
       `);
     },

@@ -14,7 +14,7 @@ import { Field, SelectField } from '../../components/Field';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
 import { api, mensajeParaPersona } from '../../lib/api';
-import { resizeImage } from '../../lib/image';
+import { prepararFoto } from '../../lib/image';
 import { ACCESS_LABEL, DAY_LABEL, DIFFICULTY_LABEL } from '../../lib/format';
 import { circuitKeys } from '../../lib/queries';
 import { FotoDelPanel } from './FotoDelPanel';
@@ -173,7 +173,8 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
       let fotosCaidas = 0;
       for (const photo of photos) {
         try {
-          await api.admin.uploadMedia(circuitId, await resizeImage(photo));
+          const { foto, mini } = await prepararFoto(photo);
+          await api.admin.uploadMedia(circuitId, foto, mini);
         } catch (e) {
           // el detalle técnico a la consola; a la pantalla va el recuento, abajo
           console.error(e);

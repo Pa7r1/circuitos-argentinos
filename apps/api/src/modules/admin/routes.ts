@@ -7,6 +7,7 @@ import {
   externalMapUrlSchema,
   latSchema,
   lonSchema,
+  fotoYMiniatura,
   parseMultipartFields,
   parseSchedulesField,
   scheduleSchema,
@@ -127,7 +128,7 @@ export function adminRoutes(service: AdminService) {
     );
 
     typed.post('/admin/circuits', async (request, reply) => {
-      const { fields, files } = parseMultipartFields(request.body);
+      const { fields, files } = parseMultipartFields(request.body, ['gpx']);
       parseSchedulesField(fields);
       const parsed = createFieldsSchema.safeParse(fields);
       if (!parsed.success) {
@@ -155,7 +156,7 @@ export function adminRoutes(service: AdminService) {
       '/admin/circuits/:id/gpx',
       { schema: { params: idParamsSchema } },
       async (request, reply) => {
-        const { files } = parseMultipartFields(request.body);
+        const { files } = parseMultipartFields(request.body, ['gpx']);
         if (!files.gpx) throw badRequest('GPX_FALTANTE', 'Falta el archivo GPX (campo "gpx")');
         await service.replaceGpx(request.params.id, files.gpx);
         return reply.status(204).send();
@@ -225,10 +226,8 @@ export function adminRoutes(service: AdminService) {
       '/admin/circuits/:id/media',
       { schema: { params: idParamsSchema } },
       async (request, reply) => {
-        const { files } = parseMultipartFields(request.body);
-        const file = Object.values(files)[0];
-        if (!file) throw badRequest('IMAGEN_FALTANTE', 'Falta el archivo de imagen');
-        const result = await service.addMedia(request.params.id, file);
+        const { foto, mini } = fotoYMiniatura(request.body);
+        const result = await service.addMedia(request.params.id, foto, mini);
         return reply.status(201).send(result);
       },
     );

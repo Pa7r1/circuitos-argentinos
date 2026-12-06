@@ -425,7 +425,7 @@ export function CircuitPage() {
                     aria-label="Ver la foto en grande"
                   >
                     <img
-                      src={`${API_URL}${m.url}`}
+                      src={`${API_URL}${m.thumbUrl ?? m.url}`}
                       alt={`Foto del circuito ${circuit.name}`}
                       loading="lazy"
                       decoding="async"

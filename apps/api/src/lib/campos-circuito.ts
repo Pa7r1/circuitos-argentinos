@@ -69,8 +69,17 @@ export function validarAlta(fields: z.infer<typeof createFieldsSchema>, tieneGpx
   }
 }
 
-/** Extrae los campos del multipart (attachFieldsToBody: 'keyValues'). */
-export function parseMultipartFields(body: unknown): {
+/**
+ * Extrae los campos del multipart (attachFieldsToBody: 'keyValues').
+ *
+ * `archivos` son los nombres de archivo que la ruta espera. El límite global es de
+ * dos archivos (foto y miniatura), así que sin esta lista una ruta de un solo
+ * archivo, como la del GPX, aceptaba y descartaba en silencio un segundo.
+ */
+export function parseMultipartFields(
+  body: unknown,
+  archivos: readonly string[],
+): {
   fields: Record<string, unknown>;
   files: Record<string, Buffer>;
 } {
@@ -80,10 +89,26 @@ export function parseMultipartFields(body: unknown): {
   const fields: Record<string, unknown> = {};
   const files: Record<string, Buffer> = {};
   for (const [key, value] of Object.entries(body)) {
-    if (Buffer.isBuffer(value)) files[key] = value;
-    else fields[key] = value;
+    if (Buffer.isBuffer(value)) {
+      if (!archivos.includes(key)) {
+        throw badRequest('ARCHIVO_INESPERADO', `Este formulario no lleva el archivo "${key}"`);
+      }
+      files[key] = value;
+    } else fields[key] = value;
   }
   return { fields, files };
+}
+
+/**
+ * La foto (`file`) y su miniatura opcional (`mini`) de un pedido multipart. Lo usan
+ * el panel y las propuestas: se elige por nombre de campo y no por orden, para que
+ * mandar solo la miniatura no pase por foto. No valida el contenido, eso lo hace el
+ * servicio.
+ */
+export function fotoYMiniatura(body: unknown): { foto: Buffer; mini: Buffer | null } {
+  const { files } = parseMultipartFields(body, ['file', 'mini']);
+  if (!files.file) throw badRequest('IMAGEN_FALTANTE', 'Falta el archivo de imagen');
+  return { foto: files.file, mini: files.mini ?? null };
 }
 
 export function parseSchedulesField(fields: Record<string, unknown>): void {

@@ -7,28 +7,9 @@ import type {
 import type { Config } from '../../config.js';
 import { badRequest, conflict, DomainError, notFound } from '../../lib/errors.js';
 import { processGpx, trackToWkt } from '../../lib/gpx.js';
+import { tipoDeImagen } from '../../lib/imagen.js';
 import { uniqueSlug } from '../../lib/slug.js';
 import type { AdminRepository, CircuitUpdateSets, ListAllOptions } from './repository.js';
-
-const IMAGE_TYPES: { ext: string; mime: string; matches: (b: Buffer) => boolean }[] = [
-  {
-    ext: 'jpg',
-    mime: 'image/jpeg',
-    matches: (b) => b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])),
-  },
-  {
-    ext: 'png',
-    mime: 'image/png',
-    matches: (b) => b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])),
-  },
-  {
-    ext: 'webp',
-    mime: 'image/webp',
-    matches: (b) =>
-      b.subarray(0, 4).toString('latin1') === 'RIFF' &&
-      b.subarray(8, 12).toString('latin1') === 'WEBP',
-  },
-];
 
 /** Dónde se descarga el GPX de un circuito. Se guarda en `circuits.gpx_url`. */
 const gpxDownloadUrl = (slug: string) => `/api/v1/circuits/${slug}/gpx`;
@@ -49,6 +30,8 @@ export function adminService(
   config: Config,
   repo: AdminRepository,
   countUsers: () => Promise<number>,
+  /** Avisa que cambió algo que afecta qué fotos son públicas (estado o borrado). */
+  fotosCambiaron: () => void = () => {},
 ) {
   async function resolveRefs(
     discipline?: string,
@@ -70,18 +53,24 @@ export function adminService(
   }
 
   /** Guarda una foto ya validada como imagen y devuelve su URL pública. */
-  async function guardarFoto(id: string, file: Buffer): Promise<{ url: string }> {
+  async function guardarFoto(
+    id: string,
+    file: Buffer,
+    mini: Buffer | null = null,
+  ): Promise<{ url: string }> {
     const existing = await repo.findById(id);
     if (!existing) throw notFound('Circuito no encontrado');
 
-    const type = IMAGE_TYPES.find((t) => t.matches(file));
-    if (!type) {
+    // la miniatura pasa por la misma comprobación que la foto, y antes de guardar
+    // nada: si cualquiera de las dos falla, no queda ninguna de las dos
+    const type = tipoDeImagen(file);
+    if (!type || (mini && !tipoDeImagen(mini))) {
       throw badRequest('IMAGEN_INVALIDA', 'Solo se aceptan imágenes JPEG, PNG o WebP');
     }
 
     const fileName = `${Date.now()}.${type.ext}`;
     const url = `/media/${id}/${fileName}`;
-    await repo.addMedia(id, url, 'photo', file, type.mime);
+    await repo.addMedia(id, url, 'photo', file, type.mime, mini);
     return { url };
   }
 
@@ -119,6 +108,7 @@ export function adminService(
       const existing = await repo.findById(id);
       if (!existing) throw notFound('Circuito no encontrado');
       if (!(await repo.deleteMedia(id, url))) throw notFound('Foto no encontrada');
+      fotosCambiaron();
     },
 
     async detail(id: string) {
@@ -223,6 +213,7 @@ export function adminService(
         sets.startWkt = pointWkt(body.startLon, body.startLat);
       }
       await repo.update(id, sets);
+      fotosCambiaron();
     },
 
     /** Reemplaza el GPX de un circuito re-ejecutando el pipeline completo. */
@@ -248,6 +239,7 @@ export function adminService(
       const existing = await repo.findById(id);
       if (!existing) throw notFound('Circuito no encontrado');
       await repo.update(id, { status: 'archived' });
+      fotosCambiaron();
     },
 
     /**
@@ -268,6 +260,7 @@ export function adminService(
         );
       }
       await repo.deleteById(id);
+      fotosCambiaron();
     },
 
     addMedia: guardarFoto,
@@ -279,7 +272,12 @@ export function adminService(
      * agrega fotos a un circuito ajeno sabiendo su id; sin la de estado, podría
      * seguir editando el circuito después de que vos lo publicaste.
      */
-    async addMediaDePropuesta(id: string, userId: string, file: Buffer): Promise<{ url: string }> {
+    async addMediaDePropuesta(
+      id: string,
+      userId: string,
+      file: Buffer,
+      mini: Buffer | null,
+    ): Promise<{ url: string }> {
       const duenio = await repo.ownerOf(id);
       if (!duenio) throw notFound('Circuito no encontrado');
       if (duenio.status !== 'propuesto' || duenio.createdBy !== userId) {
@@ -288,7 +286,7 @@ export function adminService(
       if ((await repo.countMedia(id)) >= MAX_FOTOS_PROPUESTA) {
         throw badRequest('DEMASIADAS_FOTOS', `Podés subir hasta ${MAX_FOTOS_PROPUESTA} fotos`);
       }
-      return guardarFoto(id, file);
+      return guardarFoto(id, file, mini);
     },
   };
 }

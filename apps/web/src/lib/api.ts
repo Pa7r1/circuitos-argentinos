@@ -256,9 +256,10 @@ export const api = {
       });
     },
 
-    uploadMedia(id: string, file: File): Promise<{ url: string }> {
+    uploadMedia(id: string, file: File, mini: File | null): Promise<{ url: string }> {
       const form = new FormData();
       form.append('file', file);
+      if (mini) form.append('mini', mini);
       return request(`/admin/circuits/${id}/media`, {
         method: 'POST',
         headers: authHeaders(),

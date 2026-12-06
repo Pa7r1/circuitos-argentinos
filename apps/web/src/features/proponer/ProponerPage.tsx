@@ -15,7 +15,7 @@ import { PieSitio } from '../../components/PieSitio';
 import { useToast } from '../../components/Toast';
 import { api, mensajeParaPersona } from '../../lib/api';
 import { ACCESS_LABEL, DIFFICULTY_LABEL } from '../../lib/format';
-import { resizeImage } from '../../lib/image';
+import { prepararFoto } from '../../lib/image';
 import { puntosAGpx, type PuntoLonLat } from '../../lib/puntos-a-gpx';
 import { MAX_FOTOS, sumarFotos } from '../../lib/sumar-fotos';
 import { useTecladoAbierto } from '../../lib/use-teclado';
@@ -302,7 +302,9 @@ export function ProponerPage() {
       for (const foto of fotos.slice(0, MAX_FOTOS)) {
         try {
           const fotoForm = new FormData();
-          fotoForm.append('file', await resizeImage(foto));
+          const preparada = await prepararFoto(foto);
+          fotoForm.append('file', preparada.foto);
+          if (preparada.mini) fotoForm.append('mini', preparada.mini);
           await api.subirFotoPropuesta(creado.id, fotoForm);
         } catch (e) {
           // el detalle técnico a la consola; a la pantalla va el recuento, abajo

@@ -17,6 +17,13 @@ export interface CircuitListFilters {
   province?: string;
 }
 
+/** Lo que sale de la base al servir una foto: la miniatura o, si no hay, la completa. */
+export interface FotoDeLaBase {
+  data: Buffer;
+  esMini: boolean;
+  contentType: string;
+}
+
 interface SummaryRow {
   slug: string;
   name: string;
@@ -85,15 +92,19 @@ export function circuitsRepository(db: Db) {
      * (`GET /api/v1/admin/circuits/:id/media/:fileName`), que sirve los bytes sin
      * mirar el estado. No volver a abrir esta consulta a otros estados.
      */
-    async mediaByUrl(url: string): Promise<{ data: Buffer; contentType: string } | null> {
+    async mediaByUrl(url: string, mini: boolean): Promise<FotoDeLaBase | null> {
+      // con `mini` y sin miniatura guardada, cae a la foto completa: así las fotos
+      // viejas siguen funcionando con la misma URL
       const rows = (await db.execute(sql`
-        SELECT m.data, m.content_type
+        SELECT CASE WHEN ${mini} AND m.thumb IS NOT NULL THEN m.thumb ELSE m.data END AS data,
+               (${mini} AND m.thumb IS NOT NULL) AS es_mini,
+               m.content_type
         FROM circuit_media m
         JOIN circuits c ON c.id = m.circuit_id
         WHERE m.url = ${url} AND c.status = 'published'
-      `)) as unknown as { data: Buffer; content_type: string }[];
+      `)) as unknown as { data: Buffer; es_mini: boolean; content_type: string }[];
       const row = rows[0];
-      return row ? { data: row.data, contentType: row.content_type } : null;
+      return row ? { data: row.data, esMini: row.es_mini, contentType: row.content_type } : null;
     },
 
     /** GPX original de un circuito publicado. */
@@ -134,7 +145,8 @@ export function circuitsRepository(db: Db) {
                ), '[]'::json) AS schedules,
                COALESCE((
                  SELECT json_agg(json_build_object(
-                          'url', m.url, 'kind', m.kind, 'position', m.position)
+                          'url', m.url, 'kind', m.kind, 'position', m.position,
+                          'thumbUrl', CASE WHEN m.thumb IS NOT NULL THEN m.url || '?mini' END)
                         ORDER BY m.position)
                  FROM circuit_media m WHERE m.circuit_id = c.id
                ), '[]'::json) AS media
@@ -173,7 +185,12 @@ export function circuitsRepository(db: Db) {
           closes: s.closes?.slice(0, 5) ?? null,
           note: s.note,
         })),
-        media: media.map((m) => ({ url: m.url, kind: m.kind, position: m.position })),
+        media: media.map((m) => ({
+          url: m.url,
+          kind: m.kind,
+          position: m.position,
+          thumbUrl: m.thumbUrl ?? null,
+        })),
       };
     },
   };

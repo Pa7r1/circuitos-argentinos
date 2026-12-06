@@ -164,7 +164,11 @@ export const circuitSchedules = pgTable(
     closes: time('closes'),
     note: text('note'),
   },
-  (t) => [check('circuit_schedules_day_of_week_check', sql`${t.dayOfWeek} between 0 and 6`)],
+  (t) => [
+    check('circuit_schedules_day_of_week_check', sql`${t.dayOfWeek} between 0 and 6`),
+    // la ficha busca los horarios de un circuito por esta columna
+    index('circuit_schedules_circuit_id_idx').on(t.circuitId),
+  ],
 );
 
 export const circuitMedia = pgTable(
@@ -181,8 +185,16 @@ export const circuitMedia = pgTable(
     // el disco en cada despliegue y las fotos desaparecían
     data: bytea('data').notNull(),
     contentType: text('content_type').notNull(),
+    // miniatura de ~480 px que genera el navegador; null en las fotos anteriores a
+    // que existiera, que se siguen sirviendo completas
+    thumb: bytea('thumb'),
   },
-  (t) => [check('circuit_media_kind_check', sql`${t.kind} in ('photo','video')`)],
+  (t) => [
+    check('circuit_media_kind_check', sql`${t.kind} in ('photo','video')`),
+    // la ficha trae las fotos por circuito, y `/media` las busca por url
+    index('circuit_media_circuit_id_idx').on(t.circuitId),
+    index('circuit_media_url_idx').on(t.url),
+  ],
 );
 
 /**

@@ -57,6 +57,8 @@ const mediaParams = z.object({
   fileName: z.string().min(1).max(200),
 });
 
+const mediaQuery = z.object({ mini: z.string().max(10).optional() });
+
 /**
  * Fotos de los circuitos. Van fuera de `/api/v1` porque las URLs guardadas en la
  * base son `/media/:circuitId/:archivo`, la misma forma que servía el disco antes.
@@ -67,10 +69,14 @@ export function mediaRoutes(service: CircuitsService) {
       .withTypeProvider<ZodTypeProvider>()
       .get(
         '/media/:circuitId/:fileName',
-        { schema: { params: mediaParams } },
+        { schema: { params: mediaParams, querystring: mediaQuery } },
         async (request, reply) => {
           const { circuitId, fileName } = request.params;
-          const { data, contentType } = await service.photo(`/media/${circuitId}/${fileName}`);
+          // `?mini` sin valor: llega como cadena vacía, y lo que importa es que esté
+          const { data, contentType } = await service.photo(
+            `/media/${circuitId}/${fileName}`,
+            request.query.mini !== undefined,
+          );
           return (
             reply
               .header('content-type', contentType)
