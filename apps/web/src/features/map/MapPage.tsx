@@ -22,6 +22,7 @@ import {
 import { distanceM, latLngBoundsAround } from '../../lib/geo';
 import type { Place } from '../../lib/geocode';
 import { LA_RIOJA, LA_RIOJA_BOUNDS, type MapLayer } from '../../lib/map-style';
+import { cargarFicha } from '../../lib/pantallas';
 import { useCircuits } from '../../lib/queries';
 import { createBaseLayers, MAP_OPTIONS, useLeaflet } from '../../lib/use-leaflet';
 import { useSession } from '../../lib/use-session';
@@ -95,6 +96,12 @@ export function MapPage() {
   const [place, setPlace] = useState<Place | null>(null);
   const [radiusM, setRadiusM] = useState(SEARCH_RADIUS_M);
   const [selected, setSelected] = useState<CircuitSummary | null>(null);
+
+  // tocar un pin es el paso previo a abrir la ficha: se adelanta su descarga
+  // para que "Ver ficha" no espere al chunk
+  useEffect(() => {
+    if (selected) void cargarFicha();
+  }, [selected]);
   const [pedirCuenta, setPedirCuenta] = useState<{ motivo?: string; irA?: string } | null>(null);
   const [verTour, setVerTour] = useState(false);
   const toast = useToast();

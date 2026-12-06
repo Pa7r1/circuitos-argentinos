@@ -116,7 +116,9 @@ export function circuitsRepository(db: Db) {
                c.distance_m, c.elevation_gain_m, c.external_map_url,
                ST_AsGeoJSON(c.start_point) AS start_point,
                -- null en los circuitos cargados con enlace, que no tienen trazado
-               ST_AsGeoJSON(c.track) AS track,
+               -- 6 decimales son ~10 cm: el trazado ya se simplificó a ~5 m al
+               -- importarlo, así que los 9 por defecto solo agregaban bytes
+               ST_AsGeoJSON(c.track, 6) AS track,
                -- se pregunta por el archivo, no por gpx_url: en producción hay
                -- filas con el GPX guardado y esa columna en null, y la descarga
                -- desaparecía de una ficha que sí tenía archivo

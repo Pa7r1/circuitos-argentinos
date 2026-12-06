@@ -79,12 +79,41 @@ function cabecerasEnPreview(): Plugin {
   };
 }
 
+/**
+ * Adelanta DNS y TLS contra la API cuando vive en otro origen (en producción,
+ * Render): la primera consulta del mapa sale apenas arranca el JS, y así no paga
+ * el apretón de manos. Sin `VITE_API_URL` la API es el mismo origen y no hace falta.
+ * `crossorigin` porque los pedidos a la API son CORS: sin él el navegador abre una
+ * conexión aparte y la adelantada no se usa.
+ */
+function preconectarApi(): Plugin {
+  let origen = '';
+  return {
+    name: 'preconectar-api',
+    configResolved(config) {
+      const url = (config.env.VITE_API_URL as string | undefined) ?? '';
+      origen = url ? new URL(url).origin : '';
+    },
+    transformIndexHtml() {
+      if (!origen) return [];
+      return [
+        {
+          tag: 'link',
+          attrs: { rel: 'preconnect', href: origen, crossorigin: '' },
+          injectTo: 'head',
+        },
+      ];
+    },
+  };
+}
+
 export default defineConfig({
   envDir: '../..',
   plugins: [
     react(),
     tailwindcss(),
     cabecerasEnPreview(),
+    preconectarApi(),
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
@@ -115,6 +144,10 @@ export default defineConfig({
       workbox: {
         // precache solo del shell; los tiles del mapa NUNCA se cachean
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // el panel y el alta de propuestas los usa poca gente: precachearlos le
+        // hacía bajar a cada visitante nuevo (y en cada publicación) código que
+        // no va a abrir. Se descargan al entrar, como cualquier página.
+        globIgnores: ['**/AdminPage-*.js', '**/ProponerPage-*.js', '**/GpxPreview-*.js'],
         navigateFallback: '/index.html',
       },
     }),
