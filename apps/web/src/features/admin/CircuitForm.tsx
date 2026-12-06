@@ -8,18 +8,25 @@ import {
   PROVINCES,
   resolveExternalMap,
 } from '@circuitos/shared';
-import { LocationPicker } from './LocationPicker';
 import { Button } from '../../components/Button';
 import { Field, SelectField } from '../../components/Field';
-import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
 import { api, mensajeParaPersona } from '../../lib/api';
 import { prepararFoto } from '../../lib/image';
-import { ACCESS_LABEL, DAY_LABEL, DIFFICULTY_LABEL } from '../../lib/format';
+import { ACCESS_LABEL, DIFFICULTY_LABEL } from '../../lib/format';
 import { circuitKeys } from '../../lib/queries';
-import { FotoDelPanel } from './FotoDelPanel';
-import { GpxPreview, parseGpxCoordinates } from './GpxPreview';
+import { armarCuerpoCircuito } from './circuito-payload';
+import { CamposEnlace } from './components/CamposEnlace';
+import { FotosCargadas } from './components/FotosCargadas';
+import { HorariosFieldset } from './components/HorariosFieldset';
+import { PegarDatosModal } from './components/PegarDatosModal';
+import { ProponenteAviso } from './components/ProponenteAviso';
+import { SelectorOrigen } from './components/SelectorOrigen';
+import { textareaClass } from './components/textarea-class';
+import { ZonaGpx } from './components/ZonaGpx';
+import { parseGpxCoordinates } from './GpxPreview';
 import { parsearPlantilla } from './pegar-datos';
+import { kmAMetros } from '../../lib/distancia';
 
 interface Props {
   /** si viene, es edición; si no, alta */
@@ -28,10 +35,6 @@ interface Props {
   /** Hay algo cargado: quien monta el formulario deja de cerrarlo por accidente. */
   onSucio?: () => void;
 }
-
-/** Los textarea no pasan por `Field`, pero comparten su aspecto. */
-const textareaClass =
-  'w-full rounded-xl bg-white/8 px-3 py-2.5 text-base text-white ring-1 ring-white/12 transition-[background-color,box-shadow] duration-[var(--duracion-rapida)] focus:bg-white/12 focus:ring-2 focus:ring-brand-400 focus:outline-none placeholder:text-white/55';
 
 export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
   const queryClient = useQueryClient();
@@ -67,11 +70,9 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
 
   const mapaExterno = resolveExternalMap(externalMapUrl);
   const enlaceInvalido = externalMapUrl.trim() !== '' && mapaExterno === null;
-  const metros = Math.round(Number(km.replace(',', '.')) * 1000);
+  const metros = kmAMetros(km);
   const [pegando, setPegando] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
-  const [dragging, setDragging] = useState(false);
-  const [borradas, setBorradas] = useState<string[]>([]);
 
   async function handleGpx(file: File) {
     setGpxFile(file);
@@ -120,32 +121,26 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const fields = {
+      const cuerpo = armarCuerpoCircuito({
         name,
-        description: description || undefined,
+        description,
         discipline,
         province,
-        locality: locality || undefined,
-        difficulty: difficulty as AdminCircuitDetail['difficulty'],
-        accessType: accessType as AdminCircuitDetail['accessType'],
-        accessNotes: accessNotes || undefined,
+        locality,
+        difficulty,
+        accessType,
+        accessNotes,
         schedules,
-      };
-      // datos que aporta el enlace y que el GPX calcularía solo
-      const porEnlace =
-        origen === 'enlace'
-          ? {
-              externalMapUrl: externalMapUrl.trim(),
-              startLat: punto![1],
-              startLon: punto![0],
-              distanceM: metros,
-              ...(desnivel ? { elevationGainM: Number(desnivel) } : {}),
-            }
-          : {};
+        origen,
+        externalMapUrl,
+        punto,
+        metros,
+        desnivel,
+      });
 
       let circuitId: string;
       if (editing) {
-        await api.admin.update(editing.id, { ...fields, ...porEnlace });
+        await api.admin.update(editing.id, cuerpo);
         circuitId = editing.id;
       } else {
         const form = new FormData();
@@ -153,7 +148,7 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
           if (!gpxFile) throw new Error('Falta el archivo GPX');
           form.append('gpx', gpxFile);
         }
-        for (const [key, value] of Object.entries({ ...fields, ...porEnlace })) {
+        for (const [key, value] of Object.entries(cuerpo)) {
           if (value === undefined) continue;
           form.append(key, key === 'schedules' ? JSON.stringify(value) : String(value));
         }
@@ -203,10 +198,6 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
     },
   });
 
-  function updateSchedule(index: number, patch: Partial<ScheduleInput>) {
-    setSchedules((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
-  }
-
   return (
     <form
       className="space-y-4"
@@ -246,32 +237,7 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
         primero que se mira al revisar, y solo existe acá: el contacto no sale ni
         en la API pública ni en la ficha.
       */}
-      {editing?.proponente && (
-        <div className="rounded-xl bg-brand-500/10 p-3 ring-1 ring-brand-400/25">
-          <p className="mb-1 text-xs font-semibold tracking-wide text-brand-200 uppercase">
-            Lo propuso
-          </p>
-          <p className="text-sm font-medium text-white">{editing.proponente.name}</p>
-          <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-white/70">
-            <a
-              href={`mailto:${editing.proponente.email}`}
-              className="underline-offset-4 hover:text-white hover:underline"
-            >
-              {editing.proponente.email}
-            </a>
-            {editing.proponente.phone && (
-              <a
-                href={`https://wa.me/${editing.proponente.phone.replace(/\D/g, '')}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline-offset-4 hover:text-white hover:underline"
-              >
-                {editing.proponente.phone}
-              </a>
-            )}
-          </p>
-        </div>
-      )}
+      {editing?.proponente && <ProponenteAviso proponente={editing.proponente} />}
 
       {/*
         Los datos llegan por WhatsApp con la planilla de docs/PLANTILLA-CIRCUITO.md,
@@ -290,134 +256,28 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
         </div>
       )}
 
-      {!editing && (
-        <div
-          className="flex gap-1 rounded-xl bg-white/8 p-1 ring-1 ring-white/10"
-          role="group"
-          aria-label="De dónde sale el recorrido"
-        >
-          {(
-            [
-              ['enlace', 'Tengo el enlace'],
-              ['gpx', 'Tengo el archivo GPX'],
-            ] as const
-          ).map(([valor, texto]) => (
-            <button
-              key={valor}
-              type="button"
-              aria-pressed={origen === valor}
-              onClick={() => setOrigen(valor)}
-              className={`min-h-11 flex-1 rounded-md text-sm font-medium transition-colors ${
-                origen === valor
-                  ? 'bg-white/15 text-white shadow-card'
-                  : 'text-white/60 hover:text-white'
-              }`}
-            >
-              {texto}
-            </button>
-          ))}
-        </div>
-      )}
+      {!editing && <SelectorOrigen origen={origen} onChange={setOrigen} />}
 
       {origen === 'enlace' && (
-        <>
-          <Field
-            label="Enlace al recorrido *"
-            id="externalMapUrl"
-            type="url"
-            inputMode="url"
-            placeholder="https://www.relive.com/view/…"
-            value={externalMapUrl}
-            onChange={(e) => setExternalMapUrl(e.target.value)}
-            error={enlaceInvalido ? 'Tiene que ser un enlace que empiece con https://' : undefined}
-            ayuda={
-              mapaExterno ? (
-                mapaExterno.embedUrl ? (
-                  <span className="font-medium text-green-400">
-                    Reconocí {mapaExterno.providerName}: el recorrido se va a ver dentro de la
-                    ficha.
-                  </span>
-                ) : (
-                  <span className="text-white/65">
-                    {mapaExterno.providerName} no permite mostrarlo acá dentro: va a quedar como
-                    enlace.
-                  </span>
-                )
-              ) : (
-                'Relive, Strava, Wikiloc, Komoot o Google My Maps. Cualquier otro sitio queda como enlace.'
-              )
-            }
-          />
-
-          <LocationPicker
-            value={punto}
-            onChange={(p) => {
-              onSucio();
-              setPunto(p);
-            }}
-          />
-
-          <div className="grid grid-cols-2 gap-3">
-            <Field
-              label="Distancia (km) *"
-              id="km"
-              inputMode="decimal"
-              placeholder="12,5"
-              value={km}
-              onChange={(e) => setKm(e.target.value)}
-              ayuda="El número que muestra la app del recorrido."
-            />
-            <Field
-              label="Desnivel (m)"
-              id="desnivel"
-              inputMode="numeric"
-              placeholder="340"
-              value={desnivel}
-              onChange={(e) => setDesnivel(e.target.value.replace(/\D/g, ''))}
-            />
-          </div>
-        </>
+        <CamposEnlace
+          externalMapUrl={externalMapUrl}
+          onExternalMapUrl={setExternalMapUrl}
+          mapaExterno={mapaExterno}
+          enlaceInvalido={enlaceInvalido}
+          punto={punto}
+          onPunto={(p) => {
+            onSucio();
+            setPunto(p);
+          }}
+          km={km}
+          onKm={setKm}
+          desnivel={desnivel}
+          onDesnivel={setDesnivel}
+        />
       )}
 
       {origen === 'gpx' && !editing && (
-        <div>
-          <label htmlFor="gpx" className="mb-1 block text-sm font-medium">
-            Archivo GPX *
-          </label>
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragging(false);
-              const file = e.dataTransfer.files[0];
-              if (file) void handleGpx(file);
-            }}
-            className={`rounded-lg border-2 border-dashed p-4 text-center text-sm ${
-              dragging ? 'border-brand-400 bg-brand-400/12' : 'border-white/20'
-            }`}
-          >
-            <p className="mb-2">{gpxFile ? gpxFile.name : 'Arrastrá el GPX acá, o'}</p>
-            <input
-              id="gpx"
-              type="file"
-              accept=".gpx"
-              className="mx-auto block text-sm"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void handleGpx(file);
-              }}
-            />
-          </div>
-          {gpxCoords && (
-            <div className="mt-2">
-              <GpxPreview coordinates={gpxCoords} />
-            </div>
-          )}
-        </div>
+        <ZonaGpx gpxFile={gpxFile} gpxCoords={gpxCoords} onGpx={handleGpx} />
       )}
 
       <Field
@@ -513,109 +373,9 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
         />
       </div>
 
-      <fieldset>
-        <legend className="mb-1 text-sm font-medium">Horarios</legend>
-        {schedules.map((s, i) => (
-          <div key={i} className="mb-2 flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Día"
-              value={s.dayOfWeek}
-              onChange={(e) => updateSchedule(i, { dayOfWeek: Number(e.target.value) })}
-              className="rounded-xl bg-white/8 px-2 py-2 text-white ring-1 ring-white/12"
-            >
-              {DAY_LABEL.map((d, day) => (
-                <option key={day} value={day}>
-                  {d}
-                </option>
-              ))}
-            </select>
-            <input
-              type="time"
-              aria-label="Abre"
-              value={s.opens ?? ''}
-              onChange={(e) => updateSchedule(i, { opens: e.target.value || null })}
-              className="rounded-xl bg-white/8 px-2 py-2 text-white ring-1 ring-white/12"
-            />
-            <input
-              type="time"
-              aria-label="Cierra"
-              value={s.closes ?? ''}
-              onChange={(e) => updateSchedule(i, { closes: e.target.value || null })}
-              className="rounded-xl bg-white/8 px-2 py-2 text-white ring-1 ring-white/12"
-            />
-            <Button
-              type="button"
-              variante="danger"
-              tamano="sm"
-              aria-label="Quitar horario"
-              onClick={() => setSchedules((prev) => prev.filter((_, j) => j !== i))}
-            >
-              ✕
-            </Button>
-          </div>
-        ))}
-        <Button
-          type="button"
-          variante="secondary"
-          tamano="sm"
-          onClick={() =>
-            setSchedules((prev) => [...prev, { dayOfWeek: 6, opens: null, closes: null }])
-          }
-        >
-          <span aria-hidden="true">+</span> Agregar horario
-        </Button>
-      </fieldset>
+      <HorariosFieldset schedules={schedules} setSchedules={setSchedules} />
 
-      {editing && editing.media.length > 0 && (
-        <div>
-          <p className="mb-1 text-sm font-medium">Fotos cargadas</p>
-          <div className="flex flex-wrap gap-2">
-            {editing.media
-              .filter((m) => !borradas.includes(m.url))
-              .map((m) => (
-                <div key={m.url} className="relative">
-                  <FotoDelPanel
-                    circuitId={editing.id}
-                    url={m.url}
-                    className="h-20 w-20 rounded-lg object-cover"
-                  />
-                  {/*
-                    La foto se saca de la lista **antes** de pedir el borrado, y se
-                    devuelve si el pedido falla. Además de que la respuesta se ve al
-                    instante, es lo que evita el segundo clic: el botón desaparece
-                    con la miniatura. Antes se podía apretar dos veces, y el segundo
-                    pedido daba 404 sobre una foto ya borrada, así que la pantalla
-                    decía "no se pudo borrar" justo cuando sí se había borrado.
-
-                    El botón mide 44 px para el dedo aunque el disco que se ve sea de
-                    28, y va dentro de la miniatura: colgado en la esquina se apoyaba
-                    sobre la foto de al lado.
-                  */}
-                  <button
-                    type="button"
-                    aria-label="Borrar esta foto"
-                    onClick={() => {
-                      setBorradas((prev) => [...prev, m.url]);
-                      api.admin.removeMedia(editing.id, m.url).catch((e: unknown) => {
-                        console.error(e);
-                        setBorradas((prev) => prev.filter((u) => u !== m.url));
-                        toast(mensajeParaPersona(e));
-                      });
-                    }}
-                    className="absolute top-0 right-0 flex h-11 w-11 items-center justify-center"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex h-7 w-7 items-center justify-center rounded-full bg-red-700 text-xs text-white shadow"
-                    >
-                      ✕
-                    </span>
-                  </button>
-                </div>
-              ))}
-          </div>
-        </div>
-      )}
+      {editing && editing.media.length > 0 && <FotosCargadas editing={editing} />}
 
       <div>
         <label htmlFor="photos" className="mb-1 block text-sm font-medium">
@@ -654,46 +414,5 @@ export function CircuitForm({ editing, onDone, onSucio = () => {} }: Props) {
 
       {pegando && <PegarDatosModal onAplicar={aplicarPegado} onClose={() => setPegando(false)} />}
     </form>
-  );
-}
-
-/** Caja para volcar el mensaje con la planilla llena. */
-function PegarDatosModal({
-  onAplicar,
-  onClose,
-}: {
-  onAplicar: (texto: string) => void;
-  onClose: () => void;
-}) {
-  const [texto, setTexto] = useState('');
-
-  return (
-    <Modal title="Pegar datos de un mensaje" onClose={onClose}>
-      <div className="space-y-4">
-        <p className="text-sm text-white/70">
-          Pegá la respuesta completa, tal como te llegó. Se completa lo que se entienda y el resto
-          queda como está. El punto de partida se marca después en el mapa.
-        </p>
-        <textarea
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          rows={10}
-          autoFocus
-          placeholder={'Nombre: Quebrada del Cóndor\nDisciplina: Enduro\nProvincia: La Rioja\n…'}
-          className={textareaClass}
-          aria-label="Mensaje con los datos del circuito"
-        />
-        <Button
-          type="button"
-          variante="primary"
-          tamano="lg"
-          ancho
-          disabled={texto.trim() === ''}
-          onClick={() => onAplicar(texto)}
-        >
-          Completar el formulario
-        </Button>
-      </div>
-    </Modal>
   );
 }
