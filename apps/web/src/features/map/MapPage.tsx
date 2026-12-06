@@ -10,6 +10,7 @@ import { BotonProponer, PieSitio } from '../../components/PieSitio';
 import { clusterSvg, PIN_ANCHOR, PIN_SIZE, pinSvg, setPinSelected } from '../../components/map-pin';
 import { agruparPines } from '../../lib/agrupar-pines';
 import { useToast } from '../../components/Toast';
+import { useArrastrarParaCerrar } from '../../lib/use-arrastrar-para-cerrar';
 import {
   ACCESS_LABEL,
   DIFFICULTY_LABEL,
@@ -96,6 +97,10 @@ export function MapPage() {
   const [place, setPlace] = useState<Place | null>(null);
   const [radiusM, setRadiusM] = useState(SEARCH_RADIUS_M);
   const [selected, setSelected] = useState<CircuitSummary | null>(null);
+  const hojaRef = useRef<HTMLDivElement>(null);
+  const tituloRef = useRef<HTMLHeadingElement>(null);
+  const ultimoAbierto = useRef<string | null>(null);
+  const arrastre = useArrastrarParaCerrar(hojaRef, () => setSelected(null));
 
   // tocar un pin es el paso previo a abrir la ficha: se adelanta su descarga
   // para que "Ver ficha" no espere al chunk
@@ -104,6 +109,7 @@ export function MapPage() {
   }, [selected]);
   const [pedirCuenta, setPedirCuenta] = useState<{ motivo?: string; irA?: string } | null>(null);
   const [verTour, setVerTour] = useState(false);
+  const slugAbierto = selected?.slug ?? null;
   const toast = useToast();
   const L = useLeaflet();
   const session = useSession();
@@ -382,6 +388,37 @@ export function MapPage() {
     }
   }, [selected, circuits]);
 
+  /*
+   * Foco de la hoja: al abrir va al título, así un lector de pantalla anuncia el
+   * circuito y Escape funciona sin tener que tabular hasta la hoja; al cerrar vuelve
+   * al pin que la abrió. Solo si el foco quedó "en ningún lado" (la hoja se llevó el
+   * que tenía): si la persona ya estaba escribiendo en el buscador, no se le roba.
+   * Y solo si el pin sigue en el DOM: al ocultar su disciplina se redibuja sin él.
+   */
+  useEffect(() => {
+    const anterior = ultimoAbierto.current;
+    ultimoAbierto.current = slugAbierto;
+    if (slugAbierto) {
+      tituloRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (!anterior) return;
+    const pin = markersRef.current.get(anterior)?.getElement();
+    const sinFoco = !document.activeElement || document.activeElement === document.body;
+    if (pin?.isConnected && sinFoco) pin.focus({ preventScroll: true });
+  }, [slugAbierto]);
+
+  // Escape cierra la hoja, salvo que haya un modal o el recorrido encima: ellos
+  // también escuchan Escape y ese toque es para cerrar el de arriba, no los dos
+  useEffect(() => {
+    if (!slugAbierto || pedirCuenta || verTour) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) setSelected(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [slugAbierto, pedirCuenta, verTour]);
+
   useEffect(() => {
     if (isError) toast('No se pudieron cargar los circuitos. Reintentá en un momento.');
   }, [isError, toast]);
@@ -469,14 +506,15 @@ export function MapPage() {
                 nombre={d.name}
                 color={DISCIPLINE_COLOR[d.slug]!}
                 activo={!hidden.has(d.slug)}
-                onToggle={() =>
-                  setHidden((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(d.slug)) next.delete(d.slug);
-                    else next.add(d.slug);
-                    return next;
-                  })
-                }
+                onToggle={() => {
+                  const next = new Set(hidden);
+                  if (next.has(d.slug)) next.delete(d.slug);
+                  else next.add(d.slug);
+                  setHidden(next);
+                  // la hoja de un circuito que acaba de desaparecer del mapa no tiene
+                  // a qué referirse
+                  if (selected?.discipline === d.slug && next.has(d.slug)) setSelected(null);
+                }}
               />
             ))}
           </div>
@@ -631,34 +669,48 @@ export function MapPage() {
       {/* bottom sheet del circuito seleccionado */}
       {selected && (
         <div
+          ref={hojaRef}
           role="dialog"
           aria-label={selected.name}
           className="hoja flotante absolute right-0 bottom-0 left-0 z-[600] mx-auto max-w-xl rounded-t-2xl px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-sheet sm:bottom-4 sm:w-[95%] sm:rounded-2xl"
         >
-          {/* el tirador dice "esto es una hoja que se puede cerrar" sin una palabra */}
-          <div aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/25" />
+          {/*
+            Tirador y encabezado son el área que se agarra para arrastrar la hoja hacia
+            abajo y cerrarla. El tirador dibujado mide 36x4: el área de toque es toda la
+            franja, no solo la rayita.
+          */}
+          <div {...arrastre}>
+            {/* el tirador dice "esto es una hoja que se puede cerrar" sin una palabra */}
+            <div aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/25" />
 
-          <div className="mb-3 flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              {/* la disciplina y el lugar van arriba y chicos: son el contexto, no el dato */}
-              <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] text-white/60 uppercase">
-                <span
-                  className="inline-block h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: DISCIPLINE_COLOR[selected.discipline] }}
-                  aria-hidden="true"
-                />
-                {DISCIPLINES.find((d) => d.slug === selected.discipline)?.name}
-                {selected.locality ? ` · ${selected.locality}` : ''}
-              </p>
-              <h2 className="titulo truncate text-xl text-white">{selected.name}</h2>
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                {/* la disciplina y el lugar van arriba y chicos: son el contexto, no el dato */}
+                <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] text-white/60 uppercase">
+                  <span
+                    className="inline-block h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: DISCIPLINE_COLOR[selected.discipline] }}
+                    aria-hidden="true"
+                  />
+                  {DISCIPLINES.find((d) => d.slug === selected.discipline)?.name}
+                  {selected.locality ? ` · ${selected.locality}` : ''}
+                </p>
+                <h2
+                  ref={tituloRef}
+                  tabIndex={-1}
+                  className="titulo truncate text-xl text-white outline-none"
+                >
+                  {selected.name}
+                </h2>
+              </div>
+              <button
+                onClick={() => setSelected(null)}
+                aria-label="Cerrar"
+                className="-mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl text-white/60 transition-colors duration-[var(--duracion-rapida)] hover:bg-white/12 hover:text-white"
+              >
+                ✕
+              </button>
             </div>
-            <button
-              onClick={() => setSelected(null)}
-              aria-label="Cerrar"
-              className="-mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl text-white/60 transition-colors duration-[var(--duracion-rapida)] hover:bg-white/12 hover:text-white"
-            >
-              ✕
-            </button>
           </div>
 
           {/*

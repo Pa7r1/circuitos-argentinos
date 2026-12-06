@@ -12,7 +12,7 @@
  */
 export function pinSvg(color: string, letter: string): string {
   return `
-    <span class="pin" style="display:block; width:26px; height:26px">
+    <span class="pin" style="display:block; width:26px; height:26px; margin:9px">
       <svg width="26" height="26" viewBox="0 0 26 26" xmlns="http://www.w3.org/2000/svg"
            style="display:block; overflow:visible">
         <!-- sombra propia: despega el disco del terreno sin usar un filtro CSS,
@@ -36,7 +36,7 @@ export function pinSvg(color: string, letter: string): string {
  */
 export function clusterSvg(cantidad: number): string {
   return `
-    <span class="pin" style="display:block; width:26px; height:26px">
+    <span class="pin" style="display:block; width:26px; height:26px; margin:9px">
       <svg width="26" height="26" viewBox="0 0 26 26" xmlns="http://www.w3.org/2000/svg"
            style="display:block; overflow:visible">
         <circle cx="13" cy="13.8" r="10.5" fill="rgba(0,0,0,.35)" />
@@ -49,9 +49,17 @@ export function clusterSvg(cantidad: number): string {
     </span>`;
 }
 
-export const PIN_SIZE: [number, number] = [26, 26];
+/** Lo que se ve: el disco. El agrupado de pines usa su propio umbral en píxeles. */
+export const PIN_DISC = 26;
+
+/**
+ * Lo que se toca: el icono de Leaflet mide 44 px, el mínimo táctil, y el disco de 26
+ * va centrado adentro con un margen de 9 px. Se agranda el área y no el dibujo: un
+ * disco de 44 px tapaba el relieve que el pin está señalando.
+ */
+export const PIN_SIZE: [number, number] = [44, 44];
 /** El disco se centra en la coordenada; no hay punta que anclar. */
-export const PIN_ANCHOR: [number, number] = [13, 13];
+export const PIN_ANCHOR: [number, number] = [22, 22];
 
 /**
  * Resalta el pin del circuito abierto.
