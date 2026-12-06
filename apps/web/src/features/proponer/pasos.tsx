@@ -1,5 +1,14 @@
 import type { ReactNode } from 'react';
 
+/*
+ * El botón que dibuja el navegador para `input[type=file]` dice "Choose File" en el
+ * idioma del navegador y no del sitio, y no se puede traducir. Así que el input va
+ * escondido y lo que se ve es su etiqueta, que abre el mismo selector. `peer` lleva
+ * el foco del teclado del input a la etiqueta, que es lo que se ve.
+ */
+export const BOTON_ARCHIVO =
+  'inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition-[background-color] duration-[var(--duracion-rapida)] hover:bg-white/16 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-400';
+
 /**
  * Los cinco tramos del asistente, en orden.
  *
