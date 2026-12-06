@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { Acciones } from '../src/features/circuit-detail/CircuitPage';
+import { Acciones } from '../src/features/circuit-detail/Acciones';
 
 const props = {
   directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=-29.1,-67.5',

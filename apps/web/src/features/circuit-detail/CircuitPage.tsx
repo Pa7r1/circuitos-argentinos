@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import type { CircuitDetail, GeoJsonLineString } from '@circuitos/shared';
 import { DISCIPLINES } from '@circuitos/shared';
 import {
   ACCESS_LABEL,
@@ -11,16 +10,12 @@ import {
   formatKm,
 } from '../../lib/format';
 import { api, API_URL, RequestError } from '../../lib/api';
-import { Button, ButtonLink } from '../../components/Button';
+import { ButtonLink } from '../../components/Button';
 import { CompartirModal } from '../../components/CompartirModal';
 import { textoCompartir } from '../../lib/compartir';
 import { ExternalMapEmbed } from '../../components/ExternalMapEmbed';
-import { MapLayerToggle } from '../../components/MapLayerToggle';
-import { IconoCompartir, IconoDescargar } from '../../components/map-icons';
 import { PieSitio } from '../../components/PieSitio';
-import { TRACK_CASING, TRACK_COLOR, type MapLayer } from '../../lib/map-style';
 import { useCircuitDetail } from '../../lib/queries';
-import { createBaseLayers, MAP_OPTIONS, useLeaflet } from '../../lib/use-leaflet';
 import { useSession } from '../../lib/use-session';
 import { useSlowRequest } from '../../lib/use-slow-request';
 import { useToast } from '../../components/Toast';
@@ -28,178 +23,12 @@ import { AuthModal } from '../auth/AuthModal';
 import { Tour } from '../../components/Tour';
 import { marcarTourVisto, tourPendiente } from '../../lib/tour-visto';
 import { PASOS_FICHA } from './pasos-tour';
-
-function TrackMap({ circuit, track }: { circuit: CircuitDetail; track: GeoJsonLineString }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const applyLayerRef = useRef<((layer: MapLayer) => void) | null>(null);
-  const [layer, setLayer] = useState<MapLayer>('satelite');
-  const L = useLeaflet();
-
-  useEffect(() => {
-    applyLayerRef.current?.(layer);
-  }, [layer, L]);
-
-  useEffect(() => {
-    if (!L) return;
-    const latLngs = track.coordinates.map((c) => [c[1], c[0]] as [number, number]);
-    const map = L.map(containerRef.current!, MAP_OPTIONS);
-    applyLayerRef.current = createBaseLayers(L, map, layer);
-
-    // trazado: línea blanca de base para que se lea sobre cualquier terreno
-    L.polyline(latLngs, { color: TRACK_CASING, weight: 7 }).addTo(map);
-    L.polyline(latLngs, { color: TRACK_COLOR, weight: 4 }).addTo(map);
-    map.fitBounds(L.latLngBounds(latLngs), { padding: [30, 30] });
-
-    /*
-     * El punto de partida es una marca, no un control: no se toca ni lleva a
-     * ningún lado. Por eso `keyboard: false` además de `interactive: false` —
-     * Leaflet le pone `role="button"` y `tabindex="0"` a todo marcador salvo que
-     * se le diga que no, y quedaba un botón sin nombre en el orden de tabulación.
-     * (`alt` no sirve acá: Leaflet solo lo escribe en los iconos de imagen.)
-     */
-    L.marker([circuit.startPoint.coordinates[1], circuit.startPoint.coordinates[0]], {
-      icon: L.divIcon({
-        className: '',
-        html: '<div class="h-4 w-4 rounded-full border-2 border-white bg-green-600 shadow"></div>',
-        iconSize: [16, 16],
-        iconAnchor: [8, 8],
-      }),
-      interactive: false,
-      keyboard: false,
-    }).addTo(map);
-
-    return () => {
-      map.remove();
-      applyLayerRef.current = null;
-    };
-  }, [circuit, track, L]);
-
-  return (
-    <div className="relative">
-      {/* el trazado es lo que responde "¿esto es para mí?": crece con la pantalla
-          en vez de quedar en una franja del mismo alto en un monitor de 27" */}
-      <div
-        ref={containerRef}
-        className="h-72 w-full bg-stone-800 sm:h-96 lg:h-[30rem]"
-        aria-label={`Trazado del circuito ${circuit.name}`}
-        data-tour="trazado"
-      />
-      <MapLayerToggle
-        layer={layer}
-        onChange={setLayer}
-        className="absolute bottom-3 left-3 z-[500]"
-      />
-    </div>
-  );
-}
-
-/**
- * Foto ampliada.
- *
- * Antes era un div suelto que solo cerraba con clic: sin Escape, sin devolver el
- * foco y sin atraparlo, así que con teclado se podía tabular por los enlaces de la
- * página que quedaba tapada abajo. Todo eso ya estaba resuelto en `Modal`; lo que
- * faltaba era que este visor lo usara en vez de reimplementarlo a medias.
- */
-function VisorFoto({ src, onClose }: { src: string; onClose: () => void }) {
-  useEffect(() => {
-    const previo = document.activeElement as HTMLElement | null;
-    document.body.style.overflow = 'hidden';
-    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = '';
-      previo?.focus();
-    };
-  }, [onClose]);
-
-  return (
-    <div
-      className="fondo-modal fixed inset-0 z-[1000] flex items-center justify-center bg-black/92 p-4"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Foto ampliada"
-    >
-      <img
-        src={src}
-        alt=""
-        className="panel-modal max-h-full max-w-full rounded-lg object-contain"
-      />
-      <button
-        onClick={onClose}
-        autoFocus
-        aria-label="Cerrar la foto"
-        className="absolute top-4 right-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-2xl text-white backdrop-blur transition-colors duration-[var(--duracion-rapida)] hover:bg-white/30"
-      >
-        ✕
-      </button>
-    </div>
-  );
-}
-
-/** Esqueleto con la misma forma que la ficha, para que al cargar nada se mueva. */
-function DetailSkeleton({ despertando }: { despertando: boolean }) {
-  return (
-    <div className="min-h-full" aria-busy="true" aria-label="Cargando circuito">
-      <div className="skeleton h-72 w-full rounded-none sm:h-96 lg:h-[30rem]" />
-      <div className="mx-auto max-w-6xl px-4 pt-5 lg:pt-8">
-        <div className="skeleton mb-2 h-4 w-24" />
-        <div className="skeleton mb-2 h-9 w-2/3" />
-        <div className="skeleton h-4 w-40" />
-      </div>
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
-        <div className="skeleton h-40 w-full rounded-xl" />
-        <div className="skeleton order-first h-56 w-full rounded-xl lg:order-none" />
-      </div>
-      {despertando && (
-        <p className="px-4 text-center text-sm text-white/65">
-          Despertando el servidor, puede tardar un minuto…
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Invitación a registrarse cuando alguien abre el enlace sin cuenta. */
-function Peaje({ onEntrar }: { onEntrar: () => void }) {
-  return (
-    <main className="mx-auto flex min-h-full max-w-md flex-col justify-center p-6">
-      <div className="tarjeta p-6 text-center">
-        <h1 className="mb-2 titulo text-2xl">Creá tu cuenta para ver este circuito</h1>
-        <p className="mb-5 text-white/70">El mapa es libre. Con tu cuenta, además, vas a poder:</p>
-        {/* qué gana la persona, en concreto: el registro se justifica solo */}
-        <ul className="mb-6 space-y-2 text-left text-sm text-white/80">
-          {[
-            'Ver el trazado completo sobre la foto satelital',
-            'Saber cómo se entra y en qué horarios',
-            'Descargar el GPX para tu GPS, Strava o Wikiloc',
-          ].map((texto) => (
-            <li key={texto} className="flex gap-2">
-              <span aria-hidden="true" className="font-bold text-brand-400">
-                ✓
-              </span>
-              {texto}
-            </li>
-          ))}
-        </ul>
-        <Button variante="primary" tamano="lg" ancho onClick={onEntrar}>
-          Crear cuenta o ingresar
-        </Button>
-      </div>
-      <Link
-        to="/"
-        className="mt-4 py-2 text-center text-sm font-medium text-white/65 hover:text-white"
-      >
-        ← Volver al mapa
-      </Link>
-      {/* acá se le pide a alguien que se registre: los términos que va a aceptar
-          tienen que estar a un toque */}
-      <PieSitio className="mt-6 justify-center text-xs text-white/50" />
-    </main>
-  );
-}
+import { Acciones } from './Acciones';
+import { Dato } from './Dato';
+import { DetailSkeleton } from './DetailSkeleton';
+import { Peaje } from './Peaje';
+import { TrackMap } from './TrackMap';
+import { VisorFoto } from './VisorFoto';
 
 export function CircuitPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -552,99 +381,5 @@ export function CircuitPage() {
         />
       )}
     </main>
-  );
-}
-
-/** Una cifra grande con su etiqueta. */
-function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  return (
-    <div className="px-5 py-4">
-      <dt className="text-xs font-medium tracking-wide text-white/55 uppercase">{etiqueta}</dt>
-      <dd className="titulo text-2xl tabular-nums">{valor}</dd>
-    </div>
-  );
-}
-
-/**
- * Las dos acciones de la ficha. Se usan en dos lugares —la tarjeta lateral en
- * escritorio y la barra fija en teléfono— y por eso viven en un componente: eran la
- * misma botonera copiada, y una copia siempre se termina desviando de la otra.
- *
- * Los tres botones no entran en un renglón en ninguno de los dos lugares. En
- * escritorio la columna deja 280 px menos el `px-5` de la tarjeta, o sea 136 px por
- * mitad; en un teléfono de 360 px, la barra fija deja 328 px. La botonera con los
- * tres textos pedía ~338 px, así que el que cedía era el que tiene el ancho
- * completo: "Cómo llegar" se partía en dos renglones.
- *
- * La salida es distinta en cada lado, porque el problema es distinto:
- * - Escritorio: dos filas. "Cómo llegar" arriba y a todo el ancho —es la acción
- *   principal, gana en jerarquía— y las dos secundarias abajo al 50/50. Sin GPX,
- *   "Compartir" se queda con la fila entera en vez de dejar un hueco.
- * - Teléfono: un solo renglón, para no engordar la barra fija, y las secundarias se
- *   quedan sin texto. Con ícono ocupan ~60 px cada una y "Cómo llegar" recupera el
- *   ancho que necesita.
- *
- * El texto de las secundarias no se dibuja en teléfono, así que el nombre accesible
- * lo tiene que dar el `aria-label`: sin él, un lector de pantalla anuncia un botón
- * sin nombre. Por eso el de GPX ahora también lo lleva, con el mismo texto que su
- * `title`.
- */
-export function Acciones({
-  directionsUrl,
-  hasGpx,
-  onDescargar,
-  onCompartir,
-  oscuro = false,
-}: {
-  directionsUrl: string;
-  hasGpx: boolean;
-  onDescargar: () => void;
-  onCompartir: () => void;
-  oscuro?: boolean;
-}) {
-  // clases completas y no interpoladas: Tailwind escanea texto, un fragmento armado
-  // en tiempo de ejecución no genera CSS
-  const secundario = oscuro ? 'text-white hover:bg-white/15' : '';
-
-  return (
-    <div data-tour="acciones" className="flex gap-2 lg:grid lg:grid-cols-2">
-      <ButtonLink
-        to={directionsUrl}
-        variante="primary"
-        tamano="lg"
-        className="flex-1 lg:col-span-2"
-      >
-        Cómo llegar
-      </ButtonLink>
-      <Button
-        variante={oscuro ? 'ghost' : 'secondary'}
-        tamano="lg"
-        onClick={onCompartir}
-        className={`shrink-0 ${hasGpx ? '' : 'lg:col-span-2'} ${secundario}`}
-        title="Compartir este circuito"
-        aria-label="Compartir este circuito"
-      >
-        <span className="lg:hidden">
-          <IconoCompartir />
-        </span>
-        <span className="hidden lg:inline">Compartir</span>
-      </Button>
-      {/* sin archivo no se ofrece la descarga: sería un botón que da error */}
-      {hasGpx && (
-        <Button
-          variante={oscuro ? 'ghost' : 'secondary'}
-          tamano="lg"
-          onClick={onDescargar}
-          className={`shrink-0 ${secundario}`}
-          title="Descargar el GPX para el GPS, Strava o Wikiloc"
-          aria-label="Descargar el GPX para el GPS, Strava o Wikiloc"
-        >
-          <span className="lg:hidden">
-            <IconoDescargar />
-          </span>
-          <span className="hidden lg:inline">GPX</span>
-        </Button>
-      )}
-    </div>
   );
 }

@@ -3,23 +3,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CircuitSummary } from '@circuitos/shared';
 import { DISCIPLINES } from '@circuitos/shared';
-import { Button, ButtonLink } from '../../components/Button';
+import { Button } from '../../components/Button';
 import { DisciplineChip } from '../../components/DisciplineChip';
 import { MapControls } from '../../components/MapControls';
 import { BotonProponer, PieSitio } from '../../components/PieSitio';
-import { clusterSvg, PIN_ANCHOR, PIN_SIZE, pinSvg, setPinSelected } from '../../components/map-pin';
-import { agruparPines } from '../../lib/agrupar-pines';
+import { setPinSelected } from '../../components/map-pin';
 import { useToast } from '../../components/Toast';
 import { useArrastrarParaCerrar } from '../../lib/use-arrastrar-para-cerrar';
-import {
-  ACCESS_LABEL,
-  DIFFICULTY_LABEL,
-  DIFFICULTY_TEXT,
-  DISCIPLINE_COLOR,
-  DISCIPLINE_LETTER,
-  formatDistanceAway,
-  formatKm,
-} from '../../lib/format';
+import { DISCIPLINE_COLOR } from '../../lib/format';
 import { distanceM, latLngBoundsAround } from '../../lib/geo';
 import type { Place } from '../../lib/geocode';
 import { LA_RIOJA, LA_RIOJA_BOUNDS, type MapLayer } from '../../lib/map-style';
@@ -34,18 +25,12 @@ import { PASOS_MAPA } from './pasos-tour';
 import { AccountButton } from '../auth/AccountButton';
 import { AuthModal } from '../auth/AuthModal';
 import { PlaceSearch } from './PlaceSearch';
+import { AvisoUbicacion, ErrorCircuitos, PANEL_SOBRE_EL_PIE, SinCircuitos } from './AvisosMapa';
+import { HojaCircuito } from './HojaCircuito';
+import { useMapaMarcadores } from './use-mapa-marcadores';
 
 /** Radio de una búsqueda por lugar: amplio a propósito, el circuito puede estar
  * lejos del pueblo pero se llega desde ahí. */
-/**
- * A partir de acá dos pines se dibujan como uno solo con la cantidad.
- *
- * El disco mide 26 px, así que 34 los junta recién cuando de verdad se tocan. En
- * el zoom de provincia equivale a alrededor de un kilómetro —el caso que motivó
- * esto— y al acercarse se separan solos, sin ningún umbral en metros que ajustar.
- */
-const UMBRAL_AGRUPADO_PX = 34;
-
 const SEARCH_RADIUS_M = 80_000;
 const WIDE_RADIUS_M = 200_000;
 
@@ -58,25 +43,6 @@ const FIT_OPTIONS = {
   paddingTopLeft: [24, 150] as [number, number],
   paddingBottomRight: [72, 130] as [number, number],
 };
-
-/**
- * A qué altura arrancan los paneles que flotan sobre el mapa.
- *
- * Todos ocupan el 90 % del ancho, así que cualquiera de ellos le pasa por encima a
- * la esquina inferior izquierda —la pastilla de "Sumá tu circuito" y el pie legal—,
- * que llega a los 124 px contando los 24 de separación, el botón de 44, el hueco de
- * 8 y el pie. A los 96 px que tenían antes la tapaban, y se veía en la primera
- * visita de cualquier teléfono, que es justo cuando el aviso aparece y cuando la
- * acción más importa.
- *
- * 9,5rem deja 28 px de aire sobre esa columna, suficiente para que el pie se parta
- * en dos renglones sin volver a taparla. Va en una constante y no repetido en cada
- * panel porque ya pasó: se corrigió uno y los otros tres quedaron atrás.
- *
- * La clase se escribe entera: Tailwind escanea texto y no ve un fragmento armado en
- * tiempo de ejecución.
- */
-const PANEL_SOBRE_EL_PIE = 'bottom-[calc(9.5rem+env(safe-area-inset-bottom))]';
 
 export function MapPage() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -262,123 +228,7 @@ export function MapPage() {
     };
   }, [L]);
 
-  /*
-   * Pines, agrupando los que se pisan.
-   *
-   * Se redibujan enteros en cada cambio de zoom porque el agrupamiento depende de
-   * la escala: dos circuitos a 800 m son un solo punto en el zoom de provincia y
-   * dos puntos separados en el de calle. Vaciar y rellenar una capa es bastante
-   * menos código que ir agregando y quitando marcadores de a uno, y con las
-   * decenas de circuitos que caben en pantalla no se nota.
-   */
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !L) return;
-
-    const capa = L.layerGroup().addTo(map);
-    const markers = markersRef.current;
-
-    function dibujar() {
-      if (!map || !L) return;
-      capa.clearLayers();
-      markers.clear();
-
-      const grupos = agruparPines(
-        circuits.map(({ circuit }) => {
-          const punto = map.latLngToLayerPoint([
-            circuit.startPoint.coordinates[1],
-            circuit.startPoint.coordinates[0],
-          ]);
-          return { item: circuit, x: punto.x, y: punto.y };
-        }),
-        UMBRAL_AGRUPADO_PX,
-      );
-
-      for (const grupo of grupos) {
-        // un solo circuito: el pin de siempre
-        if (grupo.items.length === 1) {
-          const circuit = grupo.items[0]!;
-          const color = DISCIPLINE_COLOR[circuit.discipline] ?? '#e7e5e4';
-          const letter = DISCIPLINE_LETTER[circuit.discipline] ?? '?';
-          const marker = L.marker(
-            [circuit.startPoint.coordinates[1], circuit.startPoint.coordinates[0]],
-            {
-              icon: L.divIcon({
-                className: '',
-                html: pinSvg(color, letter),
-                iconSize: PIN_SIZE,
-                iconAnchor: PIN_ANCHOR,
-              }),
-              keyboard: true,
-              title: circuit.name,
-              // Sin esto, tocar un pin MUEVE el mapa: Leaflet enfoca el marcador y
-              // desplaza la vista para "traerlo a la vista", pero no sabe que la hoja
-              // del circuito tapa la mitad de abajo de la pantalla, así que corría el
-              // pin unos 45 px a la derecha y 93 px abajo. Está prendido por defecto
-              // desde Leaflet 1.9. El pin ahora se resalta donde está y nada se mueve.
-              autoPanOnFocus: false,
-            },
-          ).addTo(capa);
-          // con divIcon Leaflet no aplica `alt`: el nombre accesible va al elemento
-          const el = marker.getElement();
-          el?.setAttribute('role', 'button');
-          el?.setAttribute(
-            'aria-label',
-            `${circuit.name}, ${DIFFICULTY_LABEL[circuit.difficulty]}`,
-          );
-          // ancla del recorrido guiado: alcanza con que uno de los pines lo tenga
-          el?.setAttribute('data-tour', 'pin');
-          marker.on('click', () => setSelected(circuit));
-          marker.on('keypress', () => setSelected(circuit));
-          markers.set(circuit.slug, marker);
-          continue;
-        }
-
-        // varios encimados: un disco con la cantidad, en el centro del grupo
-        const centro = map.layerPointToLatLng([grupo.x, grupo.y]);
-        const puntos = grupo.items.map(
-          (c) => [c.startPoint.coordinates[1], c.startPoint.coordinates[0]] as [number, number],
-        );
-        const cluster = L.marker(centro, {
-          icon: L.divIcon({
-            className: '',
-            html: clusterSvg(grupo.items.length),
-            iconSize: PIN_SIZE,
-            iconAnchor: PIN_ANCHOR,
-          }),
-          keyboard: true,
-          title: `${grupo.items.length} circuitos acá`,
-          autoPanOnFocus: false,
-        }).addTo(capa);
-        const el = cluster.getElement();
-        el?.setAttribute('role', 'button');
-        el?.setAttribute('aria-label', `${grupo.items.length} circuitos juntos, tocá para separar`);
-
-        const abrir = () => {
-          /*
-           * Acercar hasta que se separen. Si ya no se puede acercar más —dos
-           * circuitos en la misma coordenada, o el tope del mapa— el grupo
-           * quedaría clavado sin hacer nada, así que ahí se abre el primero.
-           */
-          if (map.getZoom() >= map.getMaxZoom()) {
-            setSelected(grupo.items[0]!);
-            return;
-          }
-          map.fitBounds(L.latLngBounds(puntos), { padding: [60, 60], maxZoom: map.getMaxZoom() });
-        };
-        cluster.on('click', abrir);
-        cluster.on('keypress', abrir);
-      }
-    }
-
-    dibujar();
-    map.on('zoomend', dibujar);
-    return () => {
-      map.off('zoomend', dibujar);
-      capa.remove();
-      markers.clear();
-    };
-  }, [circuits, L]);
+  useMapaMarcadores(L, mapRef, markersRef, circuits, setSelected);
 
   // resaltar el pin del circuito abierto
   useEffect(() => {
@@ -545,30 +395,11 @@ export function MapPage() {
         !avisoUbicacionCerrado &&
         permiso !== 'granted' &&
         permiso !== 'desconocido' && (
-          <div
-            className={`hoja flotante absolute ${PANEL_SOBRE_EL_PIE} left-1/2 z-[500] w-[90%] max-w-sm -translate-x-1/2 rounded-2xl p-4`}
-          >
-            <p className="mb-3 text-sm text-white/80">
-              {permiso === 'denied'
-                ? 'Tenés la ubicación bloqueada para este sitio. Se habilita desde el candado de la barra de direcciones, y sirve para ordenar los circuitos por cercanía.'
-                : 'Si compartís tu ubicación, ordenamos los circuitos por los que te quedan más cerca.'}
-            </p>
-            <div className="flex gap-2">
-              {permiso !== 'denied' && (
-                <Button variante="primary" className="flex-1" onClick={() => locateMe(true)}>
-                  Usar mi ubicación
-                </Button>
-              )}
-              <Button
-                variante="secondary"
-                ancho={permiso === 'denied'}
-                className={permiso === 'denied' ? '' : 'shrink-0'}
-                onClick={() => setAvisoUbicacionCerrado(true)}
-              >
-                {permiso === 'denied' ? 'Entendido' : 'Ahora no'}
-              </Button>
-            </div>
-          </div>
+          <AvisoUbicacion
+            permiso={permiso}
+            onUsar={() => locateMe(true)}
+            onCerrar={() => setAvisoUbicacionCerrado(true)}
+          />
         )}
 
       {/*
@@ -610,30 +441,9 @@ export function MapPage() {
         llegaba después quedaba mirando un mapa vacío sin saber si buscó mal o si el
         sitio está roto.
       */}
-      {isError && (
-        <div
-          className={`hoja flotante absolute ${PANEL_SOBRE_EL_PIE} left-1/2 z-[500] w-[90%] max-w-sm -translate-x-1/2 rounded-2xl p-4 text-center`}
-        >
-          <p className="mb-1 text-sm font-semibold text-white">No pudimos traer los circuitos</p>
-          <p className="mb-3 text-sm text-white/70">
-            Puede ser tu conexión, o que el servidor se esté despertando.
-          </p>
-          <Button variante="primary" ancho onClick={() => refetch()}>
-            Reintentar
-          </Button>
-        </div>
-      )}
+      {isError && <ErrorCircuitos onReintentar={() => refetch()} />}
 
-      {!isPending && !isError && (allCircuits?.length ?? 0) === 0 && (
-        <div
-          className={`hoja flotante absolute ${PANEL_SOBRE_EL_PIE} left-1/2 z-[500] w-[90%] max-w-sm -translate-x-1/2 rounded-2xl p-4 text-center`}
-        >
-          <p className="mb-1 text-sm font-semibold text-white">Todavía no hay circuitos</p>
-          <p className="text-sm text-white/70">
-            Estamos cargando los primeros. Volvé en unos días y va a haber dónde andar.
-          </p>
-        </div>
-      )}
+      {!isPending && !isError && (allCircuits?.length ?? 0) === 0 && <SinCircuitos />}
 
       {/* sin resultados dentro del radio buscado */}
       {place && !isPending && !isError && circuits.length === 0 && (
@@ -668,123 +478,17 @@ export function MapPage() {
 
       {/* bottom sheet del circuito seleccionado */}
       {selected && (
-        <div
-          ref={hojaRef}
-          role="dialog"
-          aria-label={selected.name}
-          className="hoja flotante absolute right-0 bottom-0 left-0 z-[600] mx-auto max-w-xl rounded-t-2xl px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-sheet sm:bottom-4 sm:w-[95%] sm:rounded-2xl"
-        >
-          {/*
-            Tirador y encabezado son el área que se agarra para arrastrar la hoja hacia
-            abajo y cerrarla. El tirador dibujado mide 36x4: el área de toque es toda la
-            franja, no solo la rayita.
-          */}
-          <div {...arrastre}>
-            {/* el tirador dice "esto es una hoja que se puede cerrar" sin una palabra */}
-            <div aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/25" />
-
-            <div className="mb-3 flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                {/* la disciplina y el lugar van arriba y chicos: son el contexto, no el dato */}
-                <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] text-white/60 uppercase">
-                  <span
-                    className="inline-block h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: DISCIPLINE_COLOR[selected.discipline] }}
-                    aria-hidden="true"
-                  />
-                  {DISCIPLINES.find((d) => d.slug === selected.discipline)?.name}
-                  {selected.locality ? ` · ${selected.locality}` : ''}
-                </p>
-                <h2
-                  ref={tituloRef}
-                  tabIndex={-1}
-                  className="titulo truncate text-xl text-white outline-none"
-                >
-                  {selected.name}
-                </h2>
-              </div>
-              <button
-                onClick={() => setSelected(null)}
-                aria-label="Cerrar"
-                className="-mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl text-white/60 transition-colors duration-[var(--duracion-rapida)] hover:bg-white/12 hover:text-white"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-
-          {/*
-            Tres datos como datos y no como tres píldoras iguales. Cuando todo tiene
-            la misma forma y el mismo peso, nada se lee primero y la tarjeta parece
-            un formulario. Acá el valor va grande y la etiqueta chica debajo.
-          */}
-          <dl
-            className={`mb-4 grid gap-2 border-y border-white/10 py-2.5 ${
-              selectedAway !== null ? 'grid-cols-3' : 'grid-cols-2'
-            }`}
-          >
-            <div>
-              <dd className="text-lg leading-tight font-bold text-white tabular-nums">
-                {formatKm(selected.distanceM)}
-              </dd>
-              <dt className="text-[11px] text-white/50">Recorrido</dt>
-            </div>
-            <div>
-              <dd
-                className={`text-lg leading-tight font-bold ${DIFFICULTY_TEXT[selected.difficulty]}`}
-              >
-                {DIFFICULTY_LABEL[selected.difficulty]}
-              </dd>
-              <dt className="text-[11px] text-white/50">Dificultad</dt>
-            </div>
-            {/*
-              La distancia hasta el circuito solo existe si sabemos desde dónde: con
-              el permiso de ubicación denegado y sin búsqueda, esta columna quedaba
-              con un guion y una etiqueta suelta. Un dato vacío ocupa lugar y no
-              informa: mejor que la grilla pase a dos columnas.
-            */}
-            {selectedAway !== null && (
-              <div>
-                <dd className="text-lg leading-tight font-bold text-white">
-                  {formatDistanceAway(selectedAway).replace('a ', '')}
-                </dd>
-                <dt className="truncate text-[11px] text-white/50">
-                  {place ? `de ${place.name}` : 'De tu ubicación'}
-                </dt>
-              </div>
-            )}
-          </dl>
-          {/* el acceso condiciona si el viaje se puede hacer: va antes de la acción */}
-          <p
-            className={`mb-3 flex items-center gap-1.5 text-sm ${
-              selected.accessType === 'libre' ? 'text-white/70' : 'text-amber-300'
-            }`}
-          >
-            <span aria-hidden="true">{selected.accessType === 'libre' ? '✓' : '⚠'}</span>
-            {ACCESS_LABEL[selected.accessType]}
-          </p>
-
-          {session ? (
-            <ButtonLink to={`/circuitos/${selected.slug}`} variante="primary" tamano="lg" ancho>
-              Ver circuito
-            </ButtonLink>
-          ) : (
-            <Button
-              variante="primary"
-              tamano="lg"
-              ancho
-              onClick={() =>
-                setPedirCuenta({
-                  motivo:
-                    'Creá tu cuenta para ver el trazado completo, los accesos, los horarios y descargar el GPX.',
-                  irA: `/circuitos/${selected.slug}`,
-                })
-              }
-            >
-              Ver circuito
-            </Button>
-          )}
-        </div>
+        <HojaCircuito
+          selected={selected}
+          selectedAway={selectedAway}
+          place={place}
+          conSesion={!!session}
+          hojaRef={hojaRef}
+          tituloRef={tituloRef}
+          arrastre={arrastre}
+          onClose={() => setSelected(null)}
+          onPedirCuenta={setPedirCuenta}
+        />
       )}
 
       {verTour && (
