@@ -372,6 +372,29 @@ h2 {
   }
 }
 
+/*
+ * Transición entre el mapa y la ficha (View Transitions de React Router, solo donde
+ * el navegador la soporta; en los demás la navegación es la de siempre). El fundido
+ * por defecto dura 250 ms: se acorta a la duración media del sistema y usa su curva,
+ * para que no se sienta más lenta que el resto de la app.
+ *
+ * Los pseudoelementos `::view-transition-*` no los alcanza el `*` de arriba, así que
+ * el movimiento reducido se resuelve acá y no por herencia.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duracion-media);
+  animation-timing-function: var(--ease-suave);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+  }
+}
+
 /* los links de atribución se distinguen por subrayado, no solo por color */
 .leaflet-container .leaflet-control-attribution a {
   text-decoration: underline;

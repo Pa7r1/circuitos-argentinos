@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import type { CircuitDetail, CircuitStatus } from '@circuitos/shared';
+import type { CircuitDetail, CircuitStatus, CircuitSummary } from '@circuitos/shared';
 import { buildApp } from '../src/app.js';
 import type { Config } from '../src/config.js';
 import { createDb } from '../src/db/index.js';
@@ -342,5 +342,32 @@ describe('límites multipart', () => {
     expect((await app.inject({ method: 'GET', url: `${url}?mini` })).statusCode).toBe(200);
     await cambiarEstado(id, 'draft');
     expect((await app.inject({ method: 'GET', url: `${url}?mini` })).statusCode).toBe(404);
+  });
+});
+
+describe('portada en el listado', () => {
+  async function portadaDe(slug: string): Promise<string | null | undefined> {
+    const res = await app.inject({ method: 'GET', url: '/api/v1/circuits' });
+    expect(res.statusCode).toBe(200);
+    return res.json<CircuitSummary[]>().find((c) => c.slug === slug)?.coverUrl;
+  }
+
+  it('es la miniatura de la primera foto cuando la tiene', async () => {
+    const { id, slug } = await crearCircuito('Portada con miniatura');
+    const primera = (await subir(id, [FOTO, MINI])).json<{ url: string }>().url;
+    await subir(id, [FOTO, MINI]);
+    expect(await portadaDe(slug)).toBe(`${primera}?mini`);
+  });
+
+  it('es la foto completa si la primera es vieja y no tiene miniatura', async () => {
+    const { id, slug } = await crearCircuito('Portada sin miniatura');
+    const primera = (await subir(id, [FOTO])).json<{ url: string }>().url;
+    await subir(id, [FOTO, MINI]);
+    expect(await portadaDe(slug)).toBe(primera);
+  });
+
+  it('es null cuando el circuito no tiene fotos', async () => {
+    const { slug } = await crearCircuito('Portada sin fotos');
+    expect(await portadaDe(slug)).toBeNull();
   });
 });

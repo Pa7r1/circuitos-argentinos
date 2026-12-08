@@ -161,6 +161,7 @@ export function CircuitPage() {
         */}
         <Link
           to="/"
+          viewTransition
           className="flotante absolute top-3 left-3 z-[500] inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-colors duration-[var(--duracion-rapida)] ease-suave hover:bg-white/12 motion-safe:active:scale-[0.97]"
         >
           <span aria-hidden="true">←</span> Volver al mapa

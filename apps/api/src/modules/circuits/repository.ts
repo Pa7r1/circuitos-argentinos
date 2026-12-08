@@ -33,6 +33,7 @@ interface SummaryRow {
   discipline: string;
   locality: string | null;
   start_point: string;
+  cover_url: string | null;
   meters_away: string | null;
 }
 
@@ -53,6 +54,13 @@ export function circuitsRepository(db: Db) {
         SELECT c.slug, c.name, c.difficulty, c.access_type, c.distance_m,
                d.slug AS discipline, c.locality,
                ST_AsGeoJSON(c.start_point) AS start_point,
+               -- portada en la misma consulta (cross-region: una ida y vuelta); solo
+               -- la URL, nunca los bytes. Sin foto con miniatura, la foto completa
+               (SELECT CASE WHEN m.thumb IS NOT NULL THEN m.url || '?mini' ELSE m.url END
+                  FROM circuit_media m
+                 WHERE m.circuit_id = c.id AND m.kind = 'photo'
+                 ORDER BY m.position
+                 LIMIT 1) AS cover_url,
                ${point ? sql`ST_Distance(c.start_point, ${point})` : sql`NULL`} AS meters_away
         FROM circuits c
         JOIN disciplines d ON d.id = c.discipline_id
@@ -71,6 +79,7 @@ export function circuitsRepository(db: Db) {
         discipline: r.discipline,
         locality: r.locality,
         startPoint: JSON.parse(r.start_point) as GeoJsonPoint,
+        coverUrl: r.cover_url,
         ...(r.meters_away !== null ? { metersAway: Math.round(Number(r.meters_away)) } : {}),
       }));
     },

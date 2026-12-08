@@ -10,6 +10,7 @@ import {
   formatDistanceAway,
   formatKm,
 } from '../../lib/format';
+import { API_URL } from '../../lib/api';
 import type { Place } from '../../lib/geocode';
 import type { useArrastrarParaCerrar } from '../../lib/use-arrastrar-para-cerrar';
 
@@ -82,6 +83,24 @@ export function HojaCircuito({
       </div>
 
       {/*
+        Portada: la primera foto del circuito (su miniatura si la tiene). Va fuera del
+        área de arrastre y con la proporción fija desde el primer cuadro: la hoja no
+        salta cuando la imagen termina de bajar. Sin foto, la hoja queda como siempre.
+      */}
+      {selected.coverUrl !== null && (
+        <div className="mb-3 aspect-[16/7] overflow-hidden rounded-xl bg-white/5 sm:aspect-[3/1]">
+          <img
+            src={`${API_URL}${selected.coverUrl}`}
+            alt={selected.name}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className="h-full w-full object-cover"
+          />
+        </div>
+      )}
+
+      {/*
         Tres datos como datos y no como tres píldoras iguales. Cuando todo tiene
         la misma forma y el mismo peso, nada se lee primero y la tarjeta parece
         un formulario. Acá el valor va grande y la etiqueta chica debajo.
@@ -131,7 +150,13 @@ export function HojaCircuito({
       </p>
 
       {conSesion ? (
-        <ButtonLink to={`/circuitos/${selected.slug}`} variante="primary" tamano="lg" ancho>
+        <ButtonLink
+          to={`/circuitos/${selected.slug}`}
+          variante="primary"
+          tamano="lg"
+          ancho
+          viewTransition
+        >
           Ver circuito
         </ButtonLink>
       ) : (
