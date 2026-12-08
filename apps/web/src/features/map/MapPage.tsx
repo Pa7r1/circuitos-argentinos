@@ -2,7 +2,7 @@ import type { Map as LeafletMap, Marker } from 'leaflet';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CircuitSummary } from '@circuitos/shared';
-import { DISCIPLINES } from '@circuitos/shared';
+import { DISCIPLINES, type Difficulty } from '@circuitos/shared';
 import { Button } from '../../components/Button';
 import { DisciplineChip } from '../../components/DisciplineChip';
 import { MapControls } from '../../components/MapControls';
@@ -24,6 +24,7 @@ import { tourPendiente, marcarTourVisto, reabrirTour } from '../../lib/tour-vist
 import { PASOS_MAPA } from './pasos-tour';
 import { AccountButton } from '../auth/AccountButton';
 import { AuthModal } from '../auth/AuthModal';
+import { FiltroDificultad } from './FiltroDificultad';
 import { PlaceSearch } from './PlaceSearch';
 import { AvisoUbicacion, ErrorCircuitos, PANEL_SOBRE_EL_PIE, SinCircuitos } from './AvisosMapa';
 import { HojaCircuito } from './HojaCircuito';
@@ -44,6 +45,15 @@ const FIT_OPTIONS = {
   paddingBottomRight: [72, 130] as [number, number],
 };
 
+/** Radio que se encuadra al elegir un circuito del buscador: lo ve entero con su zona. */
+const CIRCUIT_FOCUS_RADIUS_M = 4_000;
+/** Con la hoja abierta tapando la mitad de abajo, el pin se centra en lo que queda libre. */
+const FIT_CIRCUIT_OPTIONS = {
+  ...FIT_OPTIONS,
+  paddingBottomRight: [72, 300] as [number, number],
+  maxZoom: 14,
+};
+
 export function MapPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
@@ -60,6 +70,7 @@ export function MapPage() {
   const [avisoUbicacionCerrado, setAvisoUbicacionCerrado] = useState(false);
   const [layer, setLayer] = useState<MapLayer>('satelite');
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [hiddenDifficulty, setHiddenDifficulty] = useState<Set<Difficulty>>(new Set());
   const [place, setPlace] = useState<Place | null>(null);
   const [radiusM, setRadiusM] = useState(SEARCH_RADIUS_M);
   const [selected, setSelected] = useState<CircuitSummary | null>(null);
@@ -92,7 +103,7 @@ export function MapPage() {
   const circuits = useMemo(() => {
     if (!allCircuits) return [];
     const list = allCircuits
-      .filter((c) => !hidden.has(c.discipline))
+      .filter((c) => !hidden.has(c.discipline) && !hiddenDifficulty.has(c.difficulty))
       .map((c) => ({
         circuit: c,
         away: origin
@@ -101,7 +112,7 @@ export function MapPage() {
       }));
     const inRange = place ? list.filter((i) => i.away !== null && i.away <= radiusM) : list;
     return inRange.sort((a, b) => (a.away ?? 0) - (b.away ?? 0));
-  }, [allCircuits, hidden, origin, place, radiusM]);
+  }, [allCircuits, hidden, hiddenDifficulty, origin, place, radiusM]);
 
   // mapa, recién cuando Leaflet terminó de cargar
   useEffect(() => {
@@ -291,6 +302,36 @@ export function MapPage() {
     mapRef.current?.fitBounds(latLngBoundsAround(next.lonLat, SEARCH_RADIUS_M), FIT_OPTIONS);
   }
 
+  /**
+   * Elegir un circuito en el buscador: lo centra y abre su hoja. A diferencia de
+   * elegir un lugar, no filtra por radio. Si algo lo estaba escondiendo (su
+   * disciplina o su dificultad apagadas, o un lugar buscado que lo deja afuera del
+   * radio) se levanta ese filtro: abrir la hoja de un circuito sin pin en el mapa
+   * no tiene sentido.
+   */
+  function selectCircuit(circuit: CircuitSummary) {
+    if (hidden.has(circuit.discipline)) {
+      const next = new Set(hidden);
+      next.delete(circuit.discipline);
+      setHidden(next);
+    }
+    if (hiddenDifficulty.has(circuit.difficulty)) {
+      const next = new Set(hiddenDifficulty);
+      next.delete(circuit.difficulty);
+      setHiddenDifficulty(next);
+    }
+    const [lon, lat] = circuit.startPoint.coordinates;
+    if (place && distanceM(place.lonLat, [lon, lat]) > radiusM) {
+      setPlace(null);
+      setRadiusM(SEARCH_RADIUS_M);
+    }
+    setSelected(circuit);
+    mapRef.current?.fitBounds(
+      latLngBoundsAround([lon, lat], CIRCUIT_FOCUS_RADIUS_M),
+      FIT_CIRCUIT_OPTIONS,
+    );
+  }
+
   function clearPlace() {
     setPlace(null);
     setRadiusM(SEARCH_RADIUS_M);
@@ -322,7 +363,13 @@ export function MapPage() {
           data-tour="buscador"
           className="flotante relative z-20 flex items-center gap-2 rounded-2xl p-2"
         >
-          <PlaceSearch selected={place} onSelect={selectPlace} onClear={clearPlace} />
+          <PlaceSearch
+            selected={place}
+            circuits={allCircuits ?? []}
+            onSelect={selectPlace}
+            onSelectCircuit={selectCircuit}
+            onClear={clearPlace}
+          />
           {/*
             El resultado del filtro vive dentro de la barra y no en una píldora aparte:
             es la respuesta a "¿hizo algo lo que toqué?", y como dato depende del
@@ -368,6 +415,15 @@ export function MapPage() {
               />
             ))}
           </div>
+          <FiltroDificultad
+            ocultas={hiddenDifficulty}
+            onChange={(next) => {
+              setHiddenDifficulty(next);
+              // igual que con las disciplinas: la hoja de un circuito que acaba de
+              // desaparecer del mapa no tiene a qué referirse
+              if (selected && next.has(selected.difficulty)) setSelected(null);
+            }}
+          />
         </div>
       </div>
 
