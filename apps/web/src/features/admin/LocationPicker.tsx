@@ -45,7 +45,6 @@ export function LocationPicker({
       markerRef.current = null;
     };
     // se crea una sola vez: el punto elegido se refleja en el efecto de abajo
-
   }, [L]);
 
   // el pin sigue al valor, venga de un clic o del circuito que se está editando
@@ -57,7 +56,12 @@ export function LocationPicker({
       markerRef.current.setLatLng(latLng);
     } else {
       markerRef.current = L.marker(latLng, {
-        icon: L.divIcon({ className: '', html: pinSvg(TRACK_COLOR, '+'), iconSize: PIN_SIZE, iconAnchor: PIN_ANCHOR }),
+        icon: L.divIcon({
+          className: '',
+          html: pinSvg(TRACK_COLOR, '+'),
+          iconSize: PIN_SIZE,
+          iconAnchor: PIN_ANCHOR,
+        }),
         interactive: false,
       }).addTo(map);
     }

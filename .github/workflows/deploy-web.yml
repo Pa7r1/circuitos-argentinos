@@ -5,7 +5,7 @@
 # `pnpm add` y en un monorepo muere con ERR_PNPM_ADDING_TO_ROOT.
 #
 # Secrets necesarios (Settings → Secrets and variables → Actions):
-#   CLOUDFLARE_API_TOKEN   token con la plantilla "Edit Cloudflare Workers"
+#   CLOUDFLARE_API_TOKEN   token de cuenta con el permiso "Workers Scripts: Edit"
 #   CLOUDFLARE_ACCOUNT_ID  id de la cuenta, visible en el panel de Workers
 name: Deploy web
 

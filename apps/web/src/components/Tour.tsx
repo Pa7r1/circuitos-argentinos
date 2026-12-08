@@ -81,11 +81,12 @@ export function Tour({
   const [i, setI] = useState(0);
   const [recorte, setRecorte] = useState<Recorte | null>(null);
   const [estilo, setEstilo] = useState<Posicion>(() => posicionarGlobo(null));
+  // cambia con cada resize/giro: el globo se reubica aunque el recorte no se mueva
+  const [pantalla, setPantalla] = useState(0);
   const globoRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     setUtiles(pasos.filter((p) => !p.ancla || visible(buscar(p.ancla))));
-
   }, []);
 
   const paso = utiles?.[i];
@@ -115,16 +116,31 @@ export function Tour({
 
   useLayoutEffect(() => {
     setEstilo(posicionarGlobo(recorte));
-  }, [recorte]);
+  }, [recorte, pantalla]);
 
   useEffect(() => {
     // `true` en la captura: si el elemento vive dentro de un contenedor con scroll
     // propio, el evento no burbujea hasta window
-    window.addEventListener('resize', medir);
     window.addEventListener('scroll', medir, true);
+    return () => window.removeEventListener('scroll', medir, true);
+  }, [medir]);
+
+  useEffect(() => {
+    /*
+     * Al cambiar el tamaño o girar el teléfono hay que volver a medir el recorte Y
+     * reubicar el globo. Medir sola no alcanzaba: en un paso sin ancla (o con un ancla
+     * que no se movió) el recorte queda igual, React no re-renderiza y el globo se
+     * quedaba donde se había calculado para el ancho anterior.
+     */
+    const alCambiarPantalla = () => {
+      medir();
+      setPantalla((n) => n + 1);
+    };
+    window.addEventListener('resize', alCambiarPantalla);
+    window.addEventListener('orientationchange', alCambiarPantalla);
     return () => {
-      window.removeEventListener('resize', medir);
-      window.removeEventListener('scroll', medir, true);
+      window.removeEventListener('resize', alCambiarPantalla);
+      window.removeEventListener('orientationchange', alCambiarPantalla);
     };
   }, [medir]);
 
@@ -150,7 +166,7 @@ export function Tour({
       const siguiente = posicionarGlobo(recorte, alto);
       return previo.top === siguiente.top && previo.left === siguiente.left ? previo : siguiente;
     });
-  }, [recorte, i]);
+  }, [recorte, i, pantalla]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -217,11 +233,7 @@ export function Tour({
               Atrás
             </Button>
           )}
-          <Button
-            variante="primary"
-            tamano="sm"
-            onClick={() => (ultimo ? cerrar() : setI(i + 1))}
-          >
+          <Button variante="primary" tamano="sm" onClick={() => (ultimo ? cerrar() : setI(i + 1))}>
             {ultimo ? 'Entendido' : 'Siguiente'}
           </Button>
         </div>
@@ -230,7 +242,7 @@ export function Tour({
           <button
             type="button"
             onClick={cerrar}
-            className="mt-2 w-full py-1 text-xs font-medium text-white/50 transition-colors hover:text-white/80"
+            className="mt-1 min-h-11 w-full text-xs font-medium text-white/60 transition-colors hover:text-white/85"
           >
             Saltar la guía
           </button>

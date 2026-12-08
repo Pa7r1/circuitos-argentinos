@@ -10,11 +10,11 @@ import { useToast } from './Toast';
  * Mismo aspecto para los cuatro: son pares, ninguno es una acción destacada.
  *
  * El `flex items-center` no es decorativo: como hijos de un flex, los `<a>` se
- * blockifican y apoyan el texto arriba de sus 36 px, mientras que el `<button>` lo
+ * blockifican y apoyan el texto arriba de sus 44 px, mientras que el `<button>` lo
  * centra solo. Sin esto, "Contacto" queda medio renglón más abajo que el resto.
  */
 const ENLACE =
-  'flex min-h-9 items-center underline-offset-4 transition-colors hover:text-white hover:underline';
+  'flex min-h-11 items-center underline-offset-4 transition-colors hover:text-white hover:underline';
 
 /**
  * Sumá tu circuito · Términos · Privacidad · Contacto · Instalar.

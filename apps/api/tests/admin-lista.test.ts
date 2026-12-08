@@ -252,9 +252,9 @@ describe('contadores del panel', () => {
 
     expect(stats.propuesto).toBeGreaterThan(0);
     expect(stats.rechazado).toBeGreaterThan(0);
-    expect(
-      stats.published + stats.draft + stats.archived + stats.propuesto + stats.rechazado,
-    ).toBe(total);
+    expect(stats.published + stats.draft + stats.archived + stats.propuesto + stats.rechazado).toBe(
+      total,
+    );
   });
 });
 
@@ -423,8 +423,7 @@ describe('búsqueda por nombre en la lista del panel', () => {
     await crearDesdeElPanel('Nandu 1005 metros');
   });
 
-  const buscar = (q: string, extra = '') =>
-    listar(`?limit=100&q=${encodeURIComponent(q)}${extra}`);
+  const buscar = (q: string, extra = '') => listar(`?limit=100&q=${encodeURIComponent(q)}${extra}`);
 
   it('filtra por nombre sin distinguir mayúsculas ni acentos, y el total es el del filtro', async () => {
     const { items, total } = await buscar('NANDU');

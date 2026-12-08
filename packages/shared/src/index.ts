@@ -117,6 +117,11 @@ export interface CircuitSummary {
   discipline: string; // slug de la disciplina
   locality: string | null;
   startPoint: GeoJsonPoint;
+  /**
+   * URL de la foto de portada (la primera por posición; su miniatura si la tiene),
+   * relativa a la raíz de la API como las de `CircuitMedia`. `null` sin fotos.
+   */
+  coverUrl: string | null;
   /** Solo presente cuando se filtró por lat/lon */
   metersAway?: number;
 }
@@ -132,6 +137,11 @@ export interface CircuitMedia {
   url: string;
   kind: 'photo' | 'video';
   position: number;
+  /**
+   * Miniatura para la grilla (`<url>?mini`). `null` en las fotos subidas antes de
+   * que existieran: ahí se usa `url`. Ausente en lo que devuelve el panel.
+   */
+  thumbUrl?: string | null;
 }
 
 export interface CircuitDetail {

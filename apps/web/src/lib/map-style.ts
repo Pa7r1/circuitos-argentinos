@@ -15,7 +15,8 @@ const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 export const TILES = {
   satellite: {
     url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
-    attribution: 'Imágenes © <a href="https://www.esri.com/">Esri</a>, Maxar, Earthstar Geographics',
+    attribution:
+      'Imágenes © <a href="https://www.esri.com/">Esri</a>, Maxar, Earthstar Geographics',
   },
   /** Nombres de pueblos y rutas encima de la foto: sin esto nadie se ubica. */
   labels: {

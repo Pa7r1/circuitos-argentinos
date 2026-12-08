@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Map as LeafletMap, Marker, Polyline } from 'leaflet';
 import { Button } from '../../components/Button';
+import { metrosAKm } from '../../lib/distancia';
 import { distanceM } from '../../lib/geo';
 import { LA_RIOJA, TRACK_CASING, TRACK_COLOR } from '../../lib/map-style';
 import type { PuntoLonLat } from '../../lib/puntos-a-gpx';
@@ -141,7 +142,7 @@ export function DibujarRecorrido({
     });
   }, [puntos, L]);
 
-  const km = (metros / 1000).toFixed(1).replace('.', ',');
+  const km = metrosAKm(metros);
 
   return (
     <div className={`relative ${className}`}>

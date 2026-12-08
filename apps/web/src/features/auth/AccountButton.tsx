@@ -95,13 +95,13 @@ export function AccountButton({ onPedirCuenta }: { onPedirCuenta: () => void }) 
                   setAbierto(false);
                   setConfirmando(true);
                 }}
-                className="min-h-9 text-xs text-white/50 underline-offset-4 hover:text-white/80 hover:underline"
+                className="min-h-11 text-xs text-white/55 underline-offset-4 hover:text-white/80 hover:underline"
               >
                 Borrar mi cuenta
               </button>
               {/* el mismo pie que el resto del sitio: los cuatro enlaces en un
                   solo lugar, sin una segunda copia que se desvíe */}
-              <PieSitio className="mt-2 gap-y-1 text-xs text-white/35" />
+              <PieSitio className="mt-2 gap-y-1 text-xs text-white/55" />
             </div>
           </div>
         </>

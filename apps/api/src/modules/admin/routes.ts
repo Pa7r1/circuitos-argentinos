@@ -7,6 +7,7 @@ import {
   externalMapUrlSchema,
   latSchema,
   lonSchema,
+  fotoYMiniatura,
   parseMultipartFields,
   parseSchedulesField,
   scheduleSchema,
@@ -15,24 +16,25 @@ import {
 import { badRequest } from '../../lib/errors.js';
 import type { AdminService } from './service.js';
 
-const updateBodySchema = z.object({
-  name: z.string().min(1).max(200).optional(),
-  description: z.string().max(5000).nullable().optional(),
-  discipline: z.string().min(1).max(50).optional(),
-  province: z.string().min(1).max(50).optional(),
-  locality: z.string().max(200).nullable().optional(),
-  difficulty: z.enum(DIFFICULTIES).optional(),
-  accessType: z.enum(ACCESS_TYPES).optional(),
-  accessNotes: z.string().max(2000).nullable().optional(),
-  status: z.enum(CIRCUIT_STATUSES).optional(),
-  rejectionReason: z.string().max(1000).nullable().optional(),
-  schedules: z.array(scheduleSchema).max(7).optional(),
-  externalMapUrl: externalMapUrlSchema.nullable().optional(),
-  distanceM: z.number().int().positive().max(1_000_000).optional(),
-  elevationGainM: z.number().int().min(0).max(30_000).nullable().optional(),
-  startLat: latSchema.optional(),
-  startLon: lonSchema.optional(),
-})
+const updateBodySchema = z
+  .object({
+    name: z.string().min(1).max(200).optional(),
+    description: z.string().max(5000).nullable().optional(),
+    discipline: z.string().min(1).max(50).optional(),
+    province: z.string().min(1).max(50).optional(),
+    locality: z.string().max(200).nullable().optional(),
+    difficulty: z.enum(DIFFICULTIES).optional(),
+    accessType: z.enum(ACCESS_TYPES).optional(),
+    accessNotes: z.string().max(2000).nullable().optional(),
+    status: z.enum(CIRCUIT_STATUSES).optional(),
+    rejectionReason: z.string().max(1000).nullable().optional(),
+    schedules: z.array(scheduleSchema).max(7).optional(),
+    externalMapUrl: externalMapUrlSchema.nullable().optional(),
+    distanceM: z.number().int().positive().max(1_000_000).optional(),
+    elevationGainM: z.number().int().min(0).max(30_000).nullable().optional(),
+    startLat: latSchema.optional(),
+    startLon: lonSchema.optional(),
+  })
   .refine(
     (b) => (b.startLat === undefined) === (b.startLon === undefined),
     'startLat y startLon se mandan juntos o ninguno',
@@ -77,7 +79,11 @@ const listQuerySchema = z.object({
  */
 const mediaParamsSchema = z.object({
   id: z.uuid(),
-  fileName: z.string().min(1).max(200).regex(/^[A-Za-z0-9._-]+$/),
+  fileName: z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/^[A-Za-z0-9._-]+$/),
 });
 
 export function adminRoutes(service: AdminService) {
@@ -112,27 +118,23 @@ export function adminRoutes(service: AdminService) {
 
     typed.get('/admin/stats', async () => service.stats());
 
-    typed.get(
-      '/admin/circuits',
-      { schema: { querystring: listQuerySchema } },
-      async (request) => {
-        const { limit, offset, estado, q } = request.query;
-        return service.list({ limit, offset, estado, q });
-      },
-    );
+    typed.get('/admin/circuits', { schema: { querystring: listQuerySchema } }, async (request) => {
+      const { limit, offset, estado, q } = request.query;
+      return service.list({ limit, offset, estado, q });
+    });
 
-    typed.get(
-      '/admin/circuits/:id',
-      { schema: { params: idParamsSchema } },
-      async (request) => service.detail(request.params.id),
+    typed.get('/admin/circuits/:id', { schema: { params: idParamsSchema } }, async (request) =>
+      service.detail(request.params.id),
     );
 
     typed.post('/admin/circuits', async (request, reply) => {
-      const { fields, files } = parseMultipartFields(request.body);
+      const { fields, files } = parseMultipartFields(request.body, ['gpx']);
       parseSchedulesField(fields);
       const parsed = createFieldsSchema.safeParse(fields);
       if (!parsed.success) {
-        const detail = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+        const detail = parsed.error.issues
+          .map((i) => `${i.path.join('.')}: ${i.message}`)
+          .join('; ');
         throw badRequest('VALIDACION', `Campos inválidos: ${detail}`);
       }
       validarAlta(parsed.data, files.gpx !== undefined);
@@ -154,7 +156,7 @@ export function adminRoutes(service: AdminService) {
       '/admin/circuits/:id/gpx',
       { schema: { params: idParamsSchema } },
       async (request, reply) => {
-        const { files } = parseMultipartFields(request.body);
+        const { files } = parseMultipartFields(request.body, ['gpx']);
         if (!files.gpx) throw badRequest('GPX_FALTANTE', 'Falta el archivo GPX (campo "gpx")');
         await service.replaceGpx(request.params.id, files.gpx);
         return reply.status(204).send();
@@ -208,13 +210,15 @@ export function adminRoutes(service: AdminService) {
       async (request, reply) => {
         const { id, fileName } = request.params;
         const { data, contentType } = await service.photo(id, fileName);
-        return reply
-          .header('content-type', contentType)
-          // el nombre lleva la marca de tiempo de la subida: una URL siempre
-          // devuelve la misma imagen. `private` porque la respuesta es con sesión
-          // y no la puede guardar ningún caché compartido.
-          .header('cache-control', 'private, max-age=31536000, immutable')
-          .send(data);
+        return (
+          reply
+            .header('content-type', contentType)
+            // el nombre lleva la marca de tiempo de la subida: una URL siempre
+            // devuelve la misma imagen. `private` porque la respuesta es con sesión
+            // y no la puede guardar ningún caché compartido.
+            .header('cache-control', 'private, max-age=31536000, immutable')
+            .send(data)
+        );
       },
     );
 
@@ -222,10 +226,8 @@ export function adminRoutes(service: AdminService) {
       '/admin/circuits/:id/media',
       { schema: { params: idParamsSchema } },
       async (request, reply) => {
-        const { files } = parseMultipartFields(request.body);
-        const file = Object.values(files)[0];
-        if (!file) throw badRequest('IMAGEN_FALTANTE', 'Falta el archivo de imagen');
-        const result = await service.addMedia(request.params.id, file);
+        const { foto, mini } = fotoYMiniatura(request.body);
+        const result = await service.addMedia(request.params.id, foto, mini);
         return reply.status(201).send(result);
       },
     );

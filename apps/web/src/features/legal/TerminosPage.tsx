@@ -17,8 +17,8 @@ export function TerminosPage() {
           Este sitio es una guía hecha por aficionados, no una autoridad. Los circuitos los cargan
           personas, la información puede estar vieja o equivocada, el terreno cambia y algunos
           accesos son privados o necesitan permiso. Andar en off-road es peligroso y lo hacés bajo
-          tu propia responsabilidad: fijate vos que el lugar exista, que se pueda entrar y que
-          estés en condiciones de andarlo.
+          tu propia responsabilidad: fijate vos que el lugar exista, que se pueda entrar y que estés
+          en condiciones de andarlo.
         </p>
       </div>
 
@@ -57,8 +57,8 @@ export function TerminosPage() {
         </li>
         <li>
           <strong>El sitio no organiza ni supervisa nada.</strong> No hay eventos, no hay guías, no
-          hay asistencia, no hay control de nadie en el lugar. Publicar un circuito no es
-          convocarte a andarlo.
+          hay asistencia, no hay control de nadie en el lugar. Publicar un circuito no es convocarte
+          a andarlo.
         </li>
       </ol>
 
@@ -66,8 +66,9 @@ export function TerminosPage() {
       <ol start={5}>
         <li>
           Los datos —ubicación, distancia, dificultad, accesos, horarios, trazado— los aporta quien
-          carga el circuito y pueden ser <strong>inexactos, incompletos o estar desactualizados</strong>.
-          No se garantiza que un circuito exista, siga abierto o esté donde dice el mapa.
+          carga el circuito y pueden ser{' '}
+          <strong>inexactos, incompletos o estar desactualizados</strong>. No se garantiza que un
+          circuito exista, siga abierto o esté donde dice el mapa.
         </li>
         <li>
           Las coordenadas y los trazados son orientativos. No sirven como herramienta de navegación
@@ -108,8 +109,8 @@ export function TerminosPage() {
         </li>
         <li>
           El servicio se ofrece <strong>tal como está</strong>, sin garantía de disponibilidad,
-          continuidad ni ausencia de errores. Puede dejar de funcionar o discontinuarse en
-          cualquier momento y sin aviso.
+          continuidad ni ausencia de errores. Puede dejar de funcionar o discontinuarse en cualquier
+          momento y sin aviso.
         </li>
         <li>
           Esta limitación no alcanza a lo que la ley no permite limitar, en particular el dolo o la
@@ -141,21 +142,21 @@ export function TerminosPage() {
           resto del contenido del sitio. Podés pedir que lo saquemos escribiéndonos.
         </li>
         <li>
-          Nada se publica automáticamente: revisamos cada propuesta y podemos no publicarla, sin
-          que eso implique ningún juicio sobre el circuito ni sobre vos.
+          Nada se publica automáticamente: revisamos cada propuesta y podemos no publicarla, sin que
+          eso implique ningún juicio sobre el circuito ni sobre vos.
         </li>
         <li>
-          No propongas lugares a los que no se pueda entrar, ni de propiedad privada sin permiso
-          de quien corresponda.
+          No propongas lugares a los que no se pueda entrar, ni de propiedad privada sin permiso de
+          quien corresponda.
         </li>
       </ol>
 
       <h2>10. Contenido de terceros</h2>
       <p>
-        Las imágenes satelitales son de Esri, Maxar y Earthstar Geographics; el mapa de calles es
-        de OpenStreetMap y quienes colaboran con él; la búsqueda de localidades usa la API Georef
-        del Estado argentino. Los recorridos embebidos de Relive, Strava, Wikiloc, Komoot y Google
-        My Maps pertenecen a esos servicios y a sus autores, y se rigen por sus propios términos.
+        Las imágenes satelitales son de Esri, Maxar y Earthstar Geographics; el mapa de calles es de
+        OpenStreetMap y quienes colaboran con él; la búsqueda de localidades usa la API Georef del
+        Estado argentino. Los recorridos embebidos de Relive, Strava, Wikiloc, Komoot y Google My
+        Maps pertenecen a esos servicios y a sus autores, y se rigen por sus propios términos.
       </p>
 
       <h2>11. Cambios</h2>

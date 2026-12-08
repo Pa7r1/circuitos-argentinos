@@ -1,146 +1,159 @@
-# Publicar Circuitos Argentinos gratis (sin tarjeta de crédito)
+# Despliegue sin costo: Cloudflare + Render + Neon
 
-Guía paso a paso para poner la app online sin gastar nada. Cada paso dice exactamente qué hacer y qué copiar.
-
-**Antes de empezar, dos aclaraciones honestas:**
-
-- **Cloudflare no regala dominios.** Lo gratis es un subdominio propio del tipo `circuitos-argentinos.pages.dev`. Un dominio como `circuitosargentinos.com` cuesta ~USD 10 por año y conviene comprarlo recién cuando la app ya esté andando.
-- La API gratuita de Render **se duerme a los 15 minutos sin visitas** y el primer request después tarda 30-60 segundos. Al final hay un paso opcional para mantenerla despierta, también gratis.
-
-Resultado final:
+Es la configuración que corre hoy en producción. Cada pieza usa el plan gratuito de su
+proveedor y ninguna pide tarjeta.
 
 ```
-celular/PC ──► circuitos-argentinos.pages.dev   (Cloudflare Pages: el frontend)
-                        └── /api ──►  circuitos-api.onrender.com  (Render: la API)
-                                              └──►  Neon  (PostgreSQL + PostGIS)
+navegador ──► Worker de Cloudflare   (apps/web: assets estáticos + cron)
+                    │
+                    └── /api/v1 ──► Render, Web Service con Docker   (apps/api)
+                                          │
+                                          └──► Neon, PostgreSQL 16 + PostGIS
 ```
 
----
+| Pieza        | Plan gratuito | Límite que importa                             |
+| ------------ | ------------- | ---------------------------------------------- |
+| Neon (base)  | Free, 0,5 GB  | se cobra por tiempo despierta, no por consulta |
+| Render (API) | Free, 512 MB  | se duerme a los 15 minutos sin tráfico         |
+| Cloudflare   | Workers Free  | 100.000 pedidos por día                        |
 
-## Paso 1 — Base de datos en Neon (5 minutos)
+> Ningún valor real va en este archivo ni en el repo. Las connection strings, tokens y
+> contraseñas se cargan en el panel de cada proveedor o en los secrets de GitHub.
 
-1. Entrá a **https://neon.com** → *Sign up* → conviene entrar con la cuenta de GitHub. No pide tarjeta.
-2. *Create project*: nombre `circuitos-argentinos`, región **AWS South America (São Paulo)** si aparece (es la más cercana; si no, cualquiera).
-3. Cuando termine te muestra la **connection string**. Copiala completa, se ve así:
+## Paso 1 — Base de datos en Neon
+
+1. En [neon.com](https://neon.com), crear un proyecto. Región: **AWS South America
+   (São Paulo)**, la más cercana a Argentina.
+2. Copiar la _connection string_ del panel. Tiene esta forma:
+
    ```
-   postgresql://usuario:contraseña@ep-algo-123.sa-east-1.aws.neon.tech/neondb?sslmode=require
+   postgresql://<usuario>:<password>@<host>.sa-east-1.aws.neon.tech/neondb?sslmode=require
    ```
-   Guardala en un lugar seguro: es la contraseña de tu base.
-4. En el panel de Neon abrí **SQL Editor** y ejecutá:
-   ```sql
-   CREATE EXTENSION IF NOT EXISTS postgis;
-   ```
-   Tiene que responder sin error. Si falla, la app no va a funcionar: PostGIS es obligatorio.
 
-## Paso 2 — Cargar el esquema y los datos iniciales (3 minutos)
+3. PostGIS se habilita solo con la primera migración (`CREATE EXTENSION postgis`).
 
-Desde tu máquina, en la carpeta del proyecto, usando la connection string del paso anterior:
+## Paso 2 — Esquema y datos iniciales
+
+Desde la máquina local, apuntando a Neon:
 
 ```bash
-cd ~/Descargas/repositorios/circuitos-argentinos
-DATABASE_URL='pegá-acá-la-connection-string' pnpm --filter api db:migrate
-DATABASE_URL='pegá-acá-la-connection-string' pnpm --filter api db:seed
+DATABASE_URL='<connection string de Neon>' pnpm --filter api db:migrate
+DATABASE_URL='<connection string de Neon>' pnpm --filter api db:seed
 ```
 
-> Las comillas simples son importantes: la contraseña puede tener caracteres que la terminal interpreta.
+La API **no migra al arrancar**: cada cambio de esquema que llegue a `main` exige repetir el
+`db:migrate` contra Neon, antes o justo después del deploy.
 
-Esto crea las tablas y carga las 3 disciplinas, las 24 provincias y el circuito de ejemplo.
-
-## Paso 3 — Generar las credenciales del admin (1 minuto)
+## Paso 3 — Secretos de la API
 
 ```bash
-# hash de tu contraseña de administrador (elegí una fuerte, no 'admin')
-pnpm --filter api hash-password 'tu-password-de-admin'
-# secreto para firmar los tokens
-openssl rand -hex 32
+pnpm --filter api hash-password '<password del admin>'   # → ADMIN_PASSWORD_HASH
+openssl rand -hex 32                                    # → JWT_SECRET
 ```
 
-Anotá las dos salidas: son `ADMIN_PASSWORD_HASH` y `JWT_SECRET`.
+Sobre la cuenta de administrador:
 
-## Paso 4 — API en Render (10 minutos)
+- En el día a día se entra a `/admin` con el email y la contraseña de una cuenta de la tabla
+  `users` con `role = 'admin'`. Para darle permisos a una cuenta ya registrada:
 
-1. Entrá a **https://render.com** → *Get Started* → entrá con GitHub. No pide tarjeta.
-2. *New* → **Web Service** → *Build and deploy from a Git repository* → elegí `Pa7r1/circuitos-argentinos`.
-3. Configuración:
-   | Campo | Valor |
-   |---|---|
-   | Name | `circuitos-api` |
-   | Language / Runtime | **Docker** |
-   | Dockerfile Path | `apps/api/Dockerfile` |
-   | Docker Build Context Directory | `.` |
-   | Instance Type | **Free** |
-   | Health Check Path | `/api/v1/health` |
-4. En *Environment Variables* agregá (el botón *Add Environment Variable*, una por una):
-   | Clave | Valor |
-   |---|---|
-   | `DATABASE_URL` | la connection string de Neon |
-   | `JWT_SECRET` | el `openssl rand -hex 32` del paso 3 |
-   | `ADMIN_USER` | `admin` (o el usuario que quieras) |
-   | `ADMIN_PASSWORD_HASH` | el hash del paso 3, **sin comillas** |
-   | `CORS_ORIGIN` | `https://circuitos-argentinos.pages.dev` (lo ajustás en el paso 6 si tu subdominio queda distinto) |
-   | `NODE_ENV` | `production` |
-5. *Deploy Web Service*. El primer build tarda unos minutos. Cuando termine, arriba vas a ver la URL, algo como `https://circuitos-api.onrender.com`. **Anotala.**
-6. Probala en el navegador: `https://circuitos-api.onrender.com/api/v1/health` debe devolver `{"status":"ok"}`, y `.../api/v1/circuits` debe devolver el circuito de ejemplo.
+  ```sql
+  UPDATE users SET role = 'admin' WHERE email = '<email>';
+  ```
 
-> **Cuidado**: en el plan Free el disco se borra en cada redeploy. El trazado de los circuitos vive en la base (Neon), así que el mapa y las fichas nunca se pierden. Lo que sí se perdería son las **fotos** que subas y el archivo GPX original. Ver "Fotos" al final.
+- `ADMIN_USER` y `ADMIN_PASSWORD_HASH` son la **vía de rescate**, sin interfaz:
+  `POST /api/v1/auth/admin/login` devuelve un token de administrador aunque la base no tenga
+  ninguno. No se borra sin dejar otra forma de recuperar el acceso.
 
-## Paso 5 — Frontend en Cloudflare Pages (10 minutos)
+## Paso 4 — API en Render
 
-1. Entrá a **https://dash.cloudflare.com** → *Sign up*. No pide tarjeta para Pages.
-2. En el menú lateral: *Compute (Workers & Pages)* → *Create* → pestaña **Pages** → *Connect to Git* → autorizá GitHub y elegí `circuitos-argentinos`.
-3. Configuración de build:
-   | Campo | Valor |
-   |---|---|
-   | Project name | `circuitos-argentinos` |
-   | Production branch | `main` |
-   | Framework preset | None |
-   | Build command | `corepack enable && pnpm install --frozen-lockfile && pnpm --filter web build` |
-   | Build output directory | `apps/web/dist` |
-4. En *Environment variables (Production)* agregá:
-   | Clave | Valor |
-   |---|---|
-   | `VITE_API_URL` | `https://circuitos-api.onrender.com` (la URL del paso 4, **sin barra final**) |
-   | `NODE_VERSION` | `22` |
-5. *Save and Deploy*. Al terminar te da la URL: `https://circuitos-argentinos.pages.dev`.
+1. En [render.com](https://render.com): _New_ → **Web Service** → conectar el repositorio.
+2. Configuración:
+
+   | Campo           | Valor                                                    |
+   | --------------- | -------------------------------------------------------- |
+   | Language        | **Docker**                                               |
+   | Branch          | `main`                                                   |
+   | Region          | `Oregon (US West)` (Render no tiene región sudamericana) |
+   | Root Directory  | **vacío**                                                |
+   | Dockerfile Path | `./apps/api/Dockerfile`                                  |
+   | Instance Type   | **Free**                                                 |
+
+   > **Root Directory tiene que quedar vacío.** El Dockerfile necesita `pnpm-lock.yaml`,
+   > `pnpm-workspace.yaml` y `packages/shared`, que están en la raíz del repo.
+
+3. Variables de entorno:
+
+   | Clave                 | Valor                                                     |
+   | --------------------- | --------------------------------------------------------- |
+   | `DATABASE_URL`        | la connection string de Neon                              |
+   | `JWT_SECRET`          | la salida de `openssl rand -hex 32`                       |
+   | `ADMIN_USER`          | usuario de la vía de rescate                              |
+   | `ADMIN_PASSWORD_HASH` | el hash del paso 3, **sin comillas** (empieza con `$2b$`) |
+   | `CORS_ORIGIN`         | el origen de la web (paso 6)                              |
+   | `NODE_ENV`            | `production`                                              |
+
+   > Las comillas simples alrededor del hash son **solo** para el `.env` local, donde las
+   > necesita docker compose. En el panel de Render se pega sin comillas.
+
+   > **Una variable en blanco no es lo mismo que una ausente.** Render guarda `''` cuando el
+   > campo queda vacío; la API lo trata como ausente (`vacioEsIndefinido` en `config.ts`),
+   > pero conviene no dejar variables vacías.
+
+4. El auto-deploy de Render redespliega la API en cada push a `main`.
+
+## Paso 5 — Web en Cloudflare Workers
+
+La configuración vive en `apps/web/wrangler.jsonc`: un Worker que sirve los assets del
+build en modo SPA (para que los enlaces del tipo `/circuitos/<slug>` abran directo) y que
+además corre un cron.
+
+El despliegue lo hace GitHub Actions (`.github/workflows/deploy-web.yml`), no la
+integración de Git del panel de Cloudflare, que no disparaba los builds.
+
+1. En Cloudflare: _Manage account_ → **Account API tokens** → crear un token con el permiso
+   **Workers Scripts: Edit**, sin vencimiento ni filtro de IP (un token que vence hace fallar
+   los despliegues meses después, sin motivo aparente).
+2. En GitHub → _Settings_ → _Secrets and variables_ → _Actions_:
+
+   | Secret                  | Valor                                            |
+   | ----------------------- | ------------------------------------------------ |
+   | `CLOUDFLARE_API_TOKEN`  | el token del punto anterior                      |
+   | `CLOUDFLARE_ACCOUNT_ID` | el id de la cuenta (aparece en la URL del panel) |
+
+3. La URL de la API **no es un secreto**: viaja dentro del JavaScript que descarga cualquier
+   visitante. Va en el workflow y se puede reemplazar con una _variable_ del repo llamada
+   `VITE_API_URL`. Se incrusta al compilar, por eso el workflow corta si la URL no quedó en
+   el bundle: sin ella el mapa queda vacío sin ningún error a la vista.
+4. Dominio propio: en el Worker → _Settings_ → _Domains & Routes_ → **Custom domain**.
+   Cloudflare crea el registro DNS y el certificado.
+
+Cada push a `main` que toque `apps/web`, `packages/shared` o el lockfile publica el sitio.
 
 ## Paso 6 — Conectar las dos puntas
 
-1. Volvé a Render → tu servicio → *Environment* → editá `CORS_ORIGIN` y poné exactamente la URL de Pages (`https://circuitos-argentinos.pages.dev`, sin barra final). Guardá: Render reinicia solo.
-2. Abrí `https://circuitos-argentinos.pages.dev` en el celular. La primera carga puede tardar hasta un minuto si la API estaba dormida.
-3. Probá: que aparezca el mapa satelital con el pin, que acepte la ubicación (ahora sí es HTTPS, así que el GPS funciona), y que `/admin` te deje entrar con tus credenciales del paso 3.
+1. En Render, `CORS_ORIGIN` con el origen de la web, sin barra final. Admite varios
+   separados por coma (por ejemplo el dominio propio y la dirección `.workers.dev`).
+2. Recorrer el sitio: mapa con los pines, registro, ficha de un circuito, descarga del GPX
+   y entrada a `/admin`.
 
-## Paso 7 (opcional) — Que la API no se duerma
+## Que la API no se duerma
 
-El plan Free de Render da 750 horas por mes, alcanza para tenerla despierta todo el mes.
+Render Free duerme el servicio tras 15 minutos sin tráfico, y despertarlo tarda hasta un
+minuto. El mismo Worker de la web tiene un **Cron Trigger** cada 10 minutos
+(`apps/web/worker/index.ts`) que pide `/api/v1/health`.
 
-1. Entrá a **https://cron-job.org** → *Sign up* (gratis, sin tarjeta).
-2. *Create cronjob*:
-   - Title: `mantener api despierta`
-   - URL: `https://circuitos-api.onrender.com/api/v1/health`
-   - Schedule: *Every 14 minutes*
-3. Guardar. Con eso el primer visitante ya no espera el arranque en frío.
+- El health **no toca la base** a propósito: Neon Free se cobra por estar despierta.
+- Render Free da 750 horas por mes y por workspace: alcanza para **una** API encendida todo
+  el mes, no para dos.
+- En local se prueba con `wrangler dev --test-scheduled` y `GET /__scheduled`.
 
----
+## Fotos y GPX
 
-## Deploys siguientes
+Se guardan en la base, en columnas binarias, así que sobreviven a cualquier despliegue. Las
+fotos se redimensionan en el navegador antes de subirse (1600 px, calidad 0,8) para entrar
+en el límite de 5 MB del multipart.
 
-Ya queda automático: cada `git push` a `main` dispara el rebuild del frontend en Pages y de la API en Render. No hay que hacer nada más.
+## Si el plan gratuito no alcanza
 
-## Fotos de los circuitos
-
-Con Render Free el disco es temporal, así que las fotos subidas desde `/admin` desaparecen en el siguiente deploy. Opciones:
-
-- **Por ahora**: cargar circuitos sin fotos. El mapa, el trazado, la dificultad, los accesos y los horarios funcionan perfecto sin ellas.
-- **Cuando las necesites**: guardarlas en la base de datos (columna `bytea`), que es la única alternativa realmente gratis. Son unas 30 líneas de código; pedilo cuando lo quieras.
-- Cloudflare R2 (10 GB gratis) sería lo ideal técnicamente, pero exige registrar una tarjeta en la cuenta.
-
-## Cuando quieras dominio propio
-
-1. Comprá el dominio (Cloudflare Registrar lo vende a precio de costo, ~USD 10/año para `.com`).
-2. En Pages: *Custom domains* → agregá `circuitosargentinos.com`. Cloudflare configura el DNS solo.
-3. En Render: *Settings* → *Custom Domain* → `api.circuitosargentinos.com`, y en Cloudflare agregá el registro CNAME que te indique Render.
-4. Actualizá `VITE_API_URL` en Pages y `CORS_ORIGIN` en Render con los dominios nuevos.
-
-## Si preferís todo en un servidor propio (siempre encendido, sin dormir)
-
-**Oracle Cloud Always Free** da una máquina ARM gratuita para siempre (pide tarjeta solo para verificar identidad, no cobra). Ahí corre el `docker-compose.prod.yml` del repo tal cual, con Caddy, HTTPS automático y backups. El paso a paso está en [DEPLOY.md](DEPLOY.md).
+[DEPLOY.md](DEPLOY.md) describe la alternativa con servidor propio: API y base en un VPS con
+Docker Compose, Caddy y backups.

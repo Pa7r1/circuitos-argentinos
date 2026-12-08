@@ -55,7 +55,8 @@ export function mensajeParaPersona(error: unknown): string {
     return 'El archivo pesa demasiado. El máximo son 5 MB: probá con una foto más chica.';
   }
   if (error.statusCode === 429) return 'Fueron muchos intentos seguidos. Esperá un minuto.';
-  if (error.code === 'VALIDACION') return 'Revisá los datos: alguno quedó incompleto o mal cargado.';
+  if (error.code === 'VALIDACION')
+    return 'Revisá los datos: alguno quedó incompleto o mal cargado.';
   if (error.statusCode >= 500 || error.code === 'RESPUESTA_NO_JSON') {
     return 'El servidor no está respondiendo bien. Probá de nuevo en un minuto.';
   }
@@ -173,12 +174,14 @@ export const api = {
      * Lista paginada del panel. El servidor ordena (publicados, propuestos,
      * archivados y el resto) y devuelve el total junto a la página.
      */
-    listPaginado(params: {
-      limit?: number;
-      offset?: number;
-      estado?: CircuitStatus;
-      q?: string;
-    } = {}): Promise<AdminCircuitList> {
+    listPaginado(
+      params: {
+        limit?: number;
+        offset?: number;
+        estado?: CircuitStatus;
+        q?: string;
+      } = {},
+    ): Promise<AdminCircuitList> {
       const query = new URLSearchParams();
       if (params.limit !== undefined) query.set('limit', String(params.limit));
       if (params.offset !== undefined) query.set('offset', String(params.offset));
@@ -213,7 +216,8 @@ export const api = {
       const res = await fetch(`${API_URL}/api/v1/admin/circuits/${id}/media/${archivo}`, {
         headers: authHeaders(),
       });
-      if (!res.ok) throw new RequestError(res.status, 'FOTO_NO_DISPONIBLE', 'No se pudo traer la foto');
+      if (!res.ok)
+        throw new RequestError(res.status, 'FOTO_NO_DISPONIBLE', 'No se pudo traer la foto');
       return res.blob();
     },
 
@@ -252,9 +256,10 @@ export const api = {
       });
     },
 
-    uploadMedia(id: string, file: File): Promise<{ url: string }> {
+    uploadMedia(id: string, file: File, mini: File | null): Promise<{ url: string }> {
       const form = new FormData();
       form.append('file', file);
+      if (mini) form.append('mini', mini);
       return request(`/admin/circuits/${id}/media`, {
         method: 'POST',
         headers: authHeaders(),

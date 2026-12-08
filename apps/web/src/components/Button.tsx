@@ -102,8 +102,13 @@ export function ButtonLink({
   ancho,
   className,
   children,
+  viewTransition,
   ...props
-}: Comun & { to: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
+}: Comun & {
+  to: string;
+  /** Anima el cambio de pantalla con View Transitions; sin soporte, solo navega. */
+  viewTransition?: boolean;
+} & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
   const cls = clases({ variante, tamano, ancho, className, children });
   // los enlaces externos y los esquemas propios (geo:, https:) no pasan por el router
   return /^[a-z]+:/i.test(to) ? (
@@ -111,7 +116,7 @@ export function ButtonLink({
       {children}
     </a>
   ) : (
-    <Link to={to} className={cls} {...props}>
+    <Link to={to} className={cls} viewTransition={viewTransition} {...props}>
       {children}
     </Link>
   );

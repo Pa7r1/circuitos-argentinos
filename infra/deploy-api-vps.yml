@@ -1,5 +1,6 @@
-# OPCIONAL: deploy automático de la API al VPS por SSH.
-# Renombrar a deploy-api.yml para activarlo y definir los secrets:
+# OPCIONAL: deploy automático de la API al VPS por SSH (ver docs/DEPLOY.md).
+# Para activarlo: copiarlo a .github/workflows/deploy-api.yml, descomentarlo y
+# definir los secrets:
 #   VPS_HOST, VPS_USER, VPS_SSH_KEY (clave privada con acceso al VPS)
 #
 # name: Deploy api

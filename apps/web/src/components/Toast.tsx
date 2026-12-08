@@ -75,7 +75,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => cerrar(aviso.id)}
               aria-label="Cerrar el aviso"
-              className="-my-1 -mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/70 transition-colors duration-[var(--duracion-rapida)] hover:bg-white/15 hover:text-white"
+              className="-my-2.5 -mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white/70 transition-colors duration-[var(--duracion-rapida)] hover:bg-white/15 hover:text-white"
             >
               ✕
             </button>

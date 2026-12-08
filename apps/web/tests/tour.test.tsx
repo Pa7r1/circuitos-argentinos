@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Tour } from '../src/components/Tour';
 import {
   marcarTourVisto,
@@ -156,6 +156,68 @@ describe('Tour', () => {
       </>,
     );
     expect(screen.getByText('Paso 1 de 1')).toBeInTheDocument();
+  });
+
+  describe('al cambiar el tamaño de la pantalla', () => {
+    const anchoOriginal = window.innerWidth;
+    afterEach(() => {
+      window.innerWidth = anchoOriginal;
+    });
+
+    /** Cambia el viewport como lo hace girar el teléfono o redimensionar la ventana. */
+    const redimensionar = (ancho: number) => {
+      act(() => {
+        window.innerWidth = ancho;
+        window.dispatchEvent(new Event('resize'));
+      });
+    };
+
+    const globo = () => screen.getByRole('heading', { name: 'Bienvenida' }).parentElement!;
+
+    it('el globo centrado se vuelve a centrar', () => {
+      // caso real (L6): quedaba en x=506 con un viewport que ya medía 390
+      window.innerWidth = 1024;
+      render(<Tour pasos={pasos} etiqueta="Guía" onCerrar={() => {}} />);
+      expect(globo().style.left).toBe('362px');
+
+      redimensionar(390);
+
+      expect(globo().style.left).toBe('45px');
+    });
+
+    it('el globo anclado se empuja de nuevo dentro de la pantalla', () => {
+      window.innerWidth = 1024;
+      render(
+        <>
+          <div
+            data-tour="derecha"
+            ref={(el) => {
+              if (el) el.getBoundingClientRect = () => new DOMRect(900, 40, 80, 44);
+            }}
+          />
+          <Tour
+            pasos={[{ ancla: 'derecha', titulo: 'Bienvenida', texto: 'x' }]}
+            etiqueta="Guía"
+            onCerrar={() => {}}
+          />
+        </>,
+      );
+      // el recorte no se mueve (el ancla sigue en el mismo lugar), pero el globo
+      // tiene que caber en 390 px: antes quedaba donde se lo había calculado
+      expect(globo().style.left).toBe('712px');
+
+      redimensionar(390);
+
+      expect(globo().style.left).toBe('78px');
+    });
+
+    it('deja de escuchar al desmontarse', () => {
+      const quitar = vi.spyOn(window, 'removeEventListener');
+      const { unmount } = render(<Tour pasos={pasos} etiqueta="Guía" onCerrar={() => {}} />);
+      unmount();
+      expect(quitar.mock.calls.map(([tipo]) => tipo)).toContain('resize');
+      quitar.mockRestore();
+    });
   });
 
   it('no rompe si ningún paso tiene su elemento', () => {

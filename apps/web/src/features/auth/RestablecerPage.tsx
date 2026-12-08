@@ -76,7 +76,13 @@ export function RestablecerPage() {
                 <VerPassword visible={verPassword} onToggle={() => setVerPassword((v) => !v)} />
               }
             />
-            <Button type="submit" variante="primary" tamano="lg" ancho disabled={mutation.isPending}>
+            <Button
+              type="submit"
+              variante="primary"
+              tamano="lg"
+              ancho
+              disabled={mutation.isPending}
+            >
               {mutation.isPending ? 'Un momento…' : 'Cambiar la contraseña'}
             </Button>
           </form>

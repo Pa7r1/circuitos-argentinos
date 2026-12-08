@@ -72,7 +72,7 @@ export function AuthModal({
 
   if (esOlvide) {
     return (
-      <Modal title={titulo} onClose={onClose}>
+      <Modal title={titulo} onClose={onClose} cierreExterno={false}>
         {enviado ? (
           <div className="space-y-4">
             <p className="text-sm text-white/80">
@@ -138,7 +138,7 @@ export function AuthModal({
   }
 
   return (
-    <Modal title={titulo} onClose={onClose}>
+    <Modal title={titulo} onClose={onClose} cierreExterno={false}>
       {motivo && (
         <p className="mb-4 rounded-xl border border-brand-400/25 bg-brand-400/12 p-3 text-sm text-brand-100">
           {motivo}

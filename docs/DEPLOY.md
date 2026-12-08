@@ -88,13 +88,13 @@ Verificar: `curl -s http://localhost/api/v1/health` desde el VPS (antes del DNS,
 
 ## 5. GitHub Actions
 
-- `ci.yml`: corre lint + typecheck + tests (con PostGIS real) en cada PR y push a main.
+- `ci.yml`: corre format:check, lint, typecheck, tests (con PostGIS real) y build en cada PR y push a main.
 - `deploy-web.yml`: build y deploy del frontend como Worker de Cloudflare en cada push a main. Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; variable del repo: `VITE_API_URL=https://api.circuitosargentinos.com`. El mismo valor lo usa el cron del Worker que le pega al health cada 10 minutos; en un VPS no hace falta, pero tampoco molesta.
 - API: deploy manual en el VPS:
   ```bash
   cd ~/circuitos-argentinos && git pull && docker compose -f docker-compose.prod.yml up -d --build
   ```
-  (hay un workflow SSH opcional comentado en `.github/workflows/deploy-api.yml.disabled`).
+  (hay un workflow SSH opcional, comentado, en [`infra/deploy-api-vps.yml`](../infra/deploy-api-vps.yml)).
 
 ## 6. Backups
 

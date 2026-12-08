@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Config } from '../../config.js';
 import {
   createFieldsSchema,
+  fotoYMiniatura,
   parseMultipartFields,
   validarAlta,
 } from '../../lib/campos-circuito.js';
@@ -57,7 +58,7 @@ export function propuestasRoutes(config: Config, service: AdminService) {
         ...RATE_LIMIT_PROPUESTAS,
       },
       async (request, reply) => {
-        const { fields, files } = parseMultipartFields(request.body);
+        const { fields, files } = parseMultipartFields(request.body, ['gpx']);
 
         const telefono = telefonoSchema.safeParse(fields.contactPhone);
         if (!telefono.success) {
@@ -66,7 +67,10 @@ export function propuestasRoutes(config: Config, service: AdminService) {
 
         const parsed = createFieldsSchema.safeParse(fields);
         if (!parsed.success) {
-          throw badRequest('CAMPOS_INVALIDOS', parsed.error.issues[0]?.message ?? 'Datos inválidos');
+          throw badRequest(
+            'CAMPOS_INVALIDOS',
+            parsed.error.issues[0]?.message ?? 'Datos inválidos',
+          );
         }
         validarAlta(parsed.data, files.gpx !== undefined);
 
@@ -101,9 +105,14 @@ export function propuestasRoutes(config: Config, service: AdminService) {
               '',
               `Revisalo en ${config.APP_URL}/admin`,
             ].join('\n'),
-          ).catch((error: unknown) => request.log.error({ error }, 'no se pudo avisar la propuesta'));
+          ).catch((error: unknown) =>
+            request.log.error({ error }, 'no se pudo avisar la propuesta'),
+          );
         } else {
-          request.log.warn({ circuito: parsed.data.name }, 'sin PROPUESTAS_EMAIL: la propuesta no se avisa');
+          request.log.warn(
+            { circuito: parsed.data.name },
+            'sin PROPUESTAS_EMAIL: la propuesta no se avisa',
+          );
         }
 
         return reply.status(201).send(creado);
@@ -119,16 +128,19 @@ export function propuestasRoutes(config: Config, service: AdminService) {
         schema: { params: z.object({ id: z.uuid() }) },
       },
       async (request, reply) => {
-        const { files } = parseMultipartFields(request.body);
-        const file = Object.values(files)[0];
-        if (!file) throw badRequest('IMAGEN_FALTANTE', 'Falta el archivo de imagen');
+        const { foto, mini } = fotoYMiniatura(request.body);
 
         /*
          * Solo sobre la propia propuesta y mientras siga sin revisar: sin esta
          * comprobación, cualquiera con cuenta podría pegarle fotos a un circuito
          * publicado ajeno con solo saber su id.
          */
-        const result = await service.addMediaDePropuesta(request.params.id, request.user.sub, file);
+        const result = await service.addMediaDePropuesta(
+          request.params.id,
+          request.user.sub,
+          foto,
+          mini,
+        );
         /*
          * El cuerpo va sí o sí: el cliente trata una respuesta sin JSON (que no sea
          * 204) como un build sin VITE_API_URL y falla con un mensaje que no tiene

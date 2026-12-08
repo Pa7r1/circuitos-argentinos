@@ -5,9 +5,7 @@ import { ToastProvider, useToast } from '../src/components/Toast';
 /** Dispara los avisos que le pidan, desde dentro del provider. */
 function Disparador({ avisos }: { avisos: string[] }) {
   const toast = useToast();
-  return (
-    <button onClick={() => avisos.forEach((a) => toast(a))}>disparar</button>
-  );
+  return <button onClick={() => avisos.forEach((a) => toast(a))}>disparar</button>;
 }
 
 function montar(avisos: string[]) {

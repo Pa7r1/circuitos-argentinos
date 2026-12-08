@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { AuthResponse, LoginResponse } from '@circuitos/shared';
 import { buildApp } from '../src/app.js';
@@ -83,7 +83,9 @@ describe('registro de usuarios', () => {
   });
 
   it('rechaza contraseñas cortas y emails inválidos', async () => {
-    expect((await register({ name: 'Ana', email: 'a@b.com', password: 'corta' })).statusCode).toBe(400);
+    expect((await register({ name: 'Ana', email: 'a@b.com', password: 'corta' })).statusCode).toBe(
+      400,
+    );
     // larga pero de las de siempre
     expect(
       (await register({ name: 'Ana', email: 'a@b.com', password: 'Password12345' })).statusCode,
@@ -240,13 +242,21 @@ describe('separación de permisos', () => {
     const token = app.jwt.sign({ sub: id, role: 'admin', name: 'Ex Jefa' });
     const cabeceras = { authorization: `Bearer ${token}` };
 
-    const antes = await app.inject({ method: 'GET', url: '/api/v1/admin/circuits', headers: cabeceras });
+    const antes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/circuits',
+      headers: cabeceras,
+    });
     expect(antes.statusCode).toBe(200);
 
     // se le quita el rol; el token sigue siendo válido y sigue diciendo "admin"
     await client.unsafe(`UPDATE users SET role = 'user' WHERE email = '${email}'`);
 
-    const despues = await app.inject({ method: 'GET', url: '/api/v1/admin/circuits', headers: cabeceras });
+    const despues = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/circuits',
+      headers: cabeceras,
+    });
     expect(despues.statusCode).toBe(403);
   });
 
@@ -372,29 +382,40 @@ describe('recuperar la contraseña', () => {
     return res;
   };
 
-  const tokenDelCorreo = () => {
+  /** El correo sale después de contestar, así que hay que esperarlo. */
+  const tokenDelCorreo = async () => {
+    await vi.waitFor(() => expect(correos).toHaveLength(1));
     const enlace = /token=([\w-]+)/.exec(correos[0]?.text ?? '');
     return enlace?.[1] ?? '';
   };
 
   const restablecer = (token: string, password: string) =>
-    app.inject({ method: 'POST', url: '/api/v1/auth/reset-password', payload: { token, password } });
-
+    app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/reset-password',
+      payload: { token, password },
+    });
 
   it('responde igual con un email registrado y con uno que no existe', async () => {
-    const existente = await pedirEnlace(EMAIL);
     const inventado = await pedirEnlace('fantasma@ejemplo.com');
+    correos = [];
+    const existente = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/forgot-password',
+      payload: { email: EMAIL },
+    });
     expect(existente.statusCode).toBe(204);
     expect(inventado.statusCode).toBe(204);
     expect(existente.body).toBe(inventado.body);
-    // y al inexistente no se le manda nada
-    expect(correos).toHaveLength(0);
+    // llega un solo correo, el de la cuenta que existe: al inexistente no se le manda nada
+    await vi.waitFor(() => expect(correos).toHaveLength(1));
+    expect(correos[0]?.to).toBe(EMAIL);
   });
 
   it('cambia la contraseña con el enlace del correo y el token queda consumido', async () => {
     await pedirEnlace(EMAIL);
+    const token = await tokenDelCorreo();
     expect(correos[0]?.to).toBe(EMAIL);
-    const token = tokenDelCorreo();
     expect(token.length).toBeGreaterThan(20);
 
     expect((await restablecer(token, PASSWORD_NUEVA)).statusCode).toBe(204);
@@ -411,7 +432,7 @@ describe('recuperar la contraseña', () => {
     expect((await restablecer('token-que-nunca-existio', PASSWORD_NUEVA)).statusCode).toBe(400);
 
     await pedirEnlace(EMAIL);
-    const token = tokenDelCorreo();
+    const token = await tokenDelCorreo();
     await client.unsafe(`UPDATE users SET reset_expires_at = now() - interval '1 minute'
                          WHERE email = '${EMAIL}'`);
     expect((await restablecer(token, 'clave-vencida-9')).statusCode).toBe(400);
@@ -419,9 +440,9 @@ describe('recuperar la contraseña', () => {
 
   it('pedir un enlace nuevo invalida el anterior', async () => {
     await pedirEnlace(EMAIL);
-    const viejo = tokenDelCorreo();
+    const viejo = await tokenDelCorreo();
     await pedirEnlace(EMAIL);
-    const nuevo = tokenDelCorreo();
+    const nuevo = await tokenDelCorreo();
     expect(nuevo).not.toBe(viejo);
     expect((await restablecer(viejo, 'clave-del-viejo-1')).statusCode).toBe(400);
     expect((await restablecer(nuevo, 'clave-del-nuevo-1')).statusCode).toBe(204);
@@ -439,9 +460,15 @@ describe('borrar la cuenta', () => {
     const token = app.jwt.sign({ sub: filas[0]!.id, role: 'user', name: 'Chau' });
     const cabeceras = { authorization: `Bearer ${token}` };
 
-    expect((await app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: cabeceras })).statusCode).toBe(200);
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: cabeceras })).statusCode,
+    ).toBe(200);
 
-    const borrado = await app.inject({ method: 'DELETE', url: '/api/v1/auth/me', headers: cabeceras });
+    const borrado = await app.inject({
+      method: 'DELETE',
+      url: '/api/v1/auth/me',
+      headers: cabeceras,
+    });
     expect(borrado.statusCode).toBe(204);
 
     // el JWT sigue bien firmado, pero la cuenta ya no está

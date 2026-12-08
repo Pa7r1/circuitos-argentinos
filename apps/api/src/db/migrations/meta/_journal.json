@@ -43,6 +43,13 @@
       "when": 1787185365448,
       "tag": "0005_propuestas_comunidad",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796516541614,
+      "tag": "0006_miniaturas_e_indices",
+      "breakpoints": true
     }
   ]
 }

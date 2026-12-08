@@ -338,7 +338,7 @@ describe('flujo admin completo', () => {
       headers: userAuth,
     });
     const detail = res.json<CircuitDetail>();
-    expect(detail.media).toEqual([{ url: fotoUrl, kind: 'photo', position: 0 }]);
+    expect(detail.media).toEqual([{ url: fotoUrl, kind: 'photo', position: 0, thumbUrl: null }]);
     expect(detail.schedules).toHaveLength(1);
   });
 
