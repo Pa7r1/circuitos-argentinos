@@ -47,12 +47,17 @@ const FIT_OPTIONS = {
 
 /** Radio que se encuadra al elegir un circuito del buscador: lo ve entero con su zona. */
 const CIRCUIT_FOCUS_RADIUS_M = 4_000;
-/** Con la hoja abierta tapando la mitad de abajo, el pin se centra en lo que queda libre. */
+/** Con la hoja abierta tapando la parte de abajo (~250 px), el pin se centra en lo que queda libre. */
 const FIT_CIRCUIT_OPTIONS = {
   ...FIT_OPTIONS,
-  paddingBottomRight: [72, 300] as [number, number],
+  paddingBottomRight: [72, 270] as [number, number],
   maxZoom: 14,
 };
+
+/** Altura que ocupa el panel de arriba (buscador + chips): un pin no debe quedar debajo. */
+const BARRA_SUPERIOR_PX = 130;
+/** Aire entre un pin (44 px de lado) y el borde superior de la hoja. */
+const AIRE_SOBRE_HOJA_PX = 36;
 
 export function MapPage() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -77,6 +82,8 @@ export function MapPage() {
   const hojaRef = useRef<HTMLDivElement>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const ultimoAbierto = useRef<string | null>(null);
+  // el buscador ya encuadra con su propio padding: ese caso no necesita el desplazamiento de abajo
+  const yaEncuadrado = useRef(false);
   const arrastre = useArrastrarParaCerrar(hojaRef, () => setSelected(null));
 
   // tocar un pin es el paso previo a abrir la ficha: se adelanta su descarga
@@ -241,6 +248,34 @@ export function MapPage() {
 
   useMapaMarcadores(L, mapRef, markersRef, circuits, setSelected);
 
+  /*
+   * Con la hoja abierta, el pin tiene que quedar a la vista por encima de ella. Un
+   * toque en un pin no mueve el mapa (`autoPanOnFocus: false`), así que un pin en la
+   * mitad de abajo quedaba tapado justo al tocarlo. Se mide con la hoja ya dibujada
+   * y se corre el mapa solo lo necesario, sin animar si se pidió menos movimiento.
+   */
+  useEffect(() => {
+    if (!selected) return;
+    if (yaEncuadrado.current) {
+      yaEncuadrado.current = false;
+      return;
+    }
+    const map = mapRef.current;
+    const hoja = hojaRef.current;
+    if (!map || !hoja) return;
+    const [lon, lat] = selected.startPoint.coordinates;
+    const y = map.latLngToContainerPoint([lat, lon]).y;
+    const piso = Math.max(
+      BARRA_SUPERIOR_PX,
+      map.getSize().y - hoja.offsetHeight - AIRE_SOBRE_HOJA_PX,
+    );
+    const dy = Math.min(Math.max(y, BARRA_SUPERIOR_PX), piso) - y;
+    if (dy === 0) return;
+    const sinMovimiento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // panBy desplaza la vista: para bajar el pin `dy` px hay que correrla `-dy`
+    map.panBy([0, -dy], { animate: !sinMovimiento });
+  }, [slugAbierto]);
+
   // resaltar el pin del circuito abierto
   useEffect(() => {
     for (const [slug, marker] of markersRef.current) {
@@ -325,6 +360,8 @@ export function MapPage() {
       setPlace(null);
       setRadiusM(SEARCH_RADIUS_M);
     }
+    // si ya estaba abierta, la hoja no cambia y el efecto de arriba no corre
+    yaEncuadrado.current = selected?.slug !== circuit.slug;
     setSelected(circuit);
     mapRef.current?.fitBounds(
       latLngBoundsAround([lon, lat], CIRCUIT_FOCUS_RADIUS_M),
@@ -349,8 +386,10 @@ export function MapPage() {
         aria-label="Mapa de circuitos"
       />
 
+      {/* z-[600], por encima de los controles (z-[500]): el backdrop-filter encierra el
+          z-index del menú de dificultad y del desplegable del buscador dentro de este panel */}
       {/* panel flotante: buscador y cuenta arriba, filtros y resultado debajo */}
-      <div className="absolute top-3 left-1/2 z-[500] w-[95%] max-w-xl -translate-x-1/2 space-y-2">
+      <div className="absolute top-3 left-1/2 z-[600] flex w-[95%] max-w-xl -translate-x-1/2 flex-col gap-2">
         {/*
           El z-index va explícito acá y en la fila de chips de abajo, y no se puede
           sacar: `flotante` usa `backdrop-blur`, y `backdrop-filter` CREA UN CONTEXTO
@@ -361,7 +400,7 @@ export function MapPage() {
         */}
         <div
           data-tour="buscador"
-          className="flotante relative z-20 flex items-center gap-2 rounded-2xl p-2"
+          className="flotante relative z-20 flex items-center gap-2 rounded-2xl p-1.5 sm:p-2"
         >
           <PlaceSearch
             selected={place}
@@ -390,10 +429,17 @@ export function MapPage() {
           <AccountButton onPedirCuenta={() => setPedirCuenta({})} />
         </div>
 
-        <div className="relative z-10 flex flex-wrap items-center gap-1.5">
+        {/*
+          Una sola fila. Las tres disciplinas se desplazan hacia el costado cuando no
+          entran; "Dificultad" queda fija a la derecha, fuera del contenedor con
+          scroll, porque un `overflow-x` recorta también por arriba y por abajo y le
+          cortaría el menú, que se abre hacia abajo con posición absoluta. El `py-1`
+          con `-my-1` deja lugar al aro y a la sombra de los chips sin sumar altura.
+        */}
+        <div className="relative z-10 flex items-center gap-1.5">
           <div
             data-tour="chips"
-            className="flex flex-wrap gap-1.5"
+            className="-my-1 flex min-w-0 gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0"
             role="group"
             aria-label="Filtrar por disciplina"
           >
@@ -479,10 +525,16 @@ export function MapPage() {
       */}
       <div className="absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-2 z-[400] flex max-w-[58%] flex-col items-start gap-2">
         <BotonProponer />
-        <PieSitio
-          accion={false}
-          className="flotante rounded-lg px-2.5 py-1.5 text-[10px] text-white/70"
-        />
+        {/*
+          En teléfono el pie no se dibuja sobre el mapa: Términos, Privacidad y
+          Contacto se alcanzan desde el menú de cuenta, el registro y la ficha.
+        */}
+        <div className="max-sm:hidden">
+          <PieSitio
+            accion={false}
+            className="flotante rounded-lg px-2.5 py-1.5 text-[10px] text-white/70"
+          />
+        </div>
       </div>
 
       {isPending && (

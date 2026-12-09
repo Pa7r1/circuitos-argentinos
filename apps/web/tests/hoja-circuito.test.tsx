@@ -46,8 +46,9 @@ describe('HojaCircuito: foto de portada', () => {
     expect(img).toHaveAttribute('src', '/media/abc/foto.jpg?mini');
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img).toHaveAttribute('decoding', 'async');
-    // el contenedor reserva el alto antes de que llegue la imagen: la hoja no salta
-    expect(img.parentElement?.className).toMatch(/aspect-/);
+    // miniatura cuadrada y chica al lado del título, con el lugar reservado antes de
+    // que llegue la imagen: la hoja no salta ni se vuelve un banner de media pantalla
+    expect(img.parentElement).toHaveClass('aspect-square', 'size-16');
   });
 
   it('sin portada no dibuja ninguna imagen', () => {

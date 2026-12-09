@@ -41,7 +41,7 @@ export function HojaCircuito({
       ref={hojaRef}
       role="dialog"
       aria-label={selected.name}
-      className="hoja flotante absolute right-0 bottom-0 left-0 z-[600] mx-auto max-w-xl rounded-t-2xl px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-sheet sm:bottom-4 sm:w-[95%] sm:rounded-2xl"
+      className="hoja flotante absolute right-0 bottom-0 left-0 z-[600] mx-auto max-w-xl rounded-t-2xl px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-sheet sm:bottom-4 sm:w-[95%] sm:rounded-2xl"
     >
       {/*
         Tirador y encabezado son el área que se agarra para arrastrar la hoja hacia
@@ -50,10 +50,28 @@ export function HojaCircuito({
       */}
       <div {...arrastre}>
         {/* el tirador dice "esto es una hoja que se puede cerrar" sin una palabra */}
-        <div aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/25" />
+        <div aria-hidden="true" className="mx-auto mb-2 h-1 w-9 rounded-full bg-white/25" />
 
-        <div className="mb-3 flex items-start justify-between gap-2">
-          <div className="min-w-0">
+        {/*
+          Portada: la primera foto del circuito (su miniatura si la tiene), chica y al
+          lado del título para que la hoja no sea un banner de media pantalla. El
+          cuadrado está reservado desde el primer cuadro: la hoja no salta cuando la
+          imagen termina de bajar. Sin foto, el título ocupa todo el ancho.
+        */}
+        <div className="mb-2 flex items-start gap-3">
+          {selected.coverUrl !== null && (
+            <div className="aspect-square size-16 shrink-0 overflow-hidden rounded-xl bg-white/5">
+              <img
+                src={`${API_URL}${selected.coverUrl}`}
+                alt={selected.name}
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
             {/* la disciplina y el lugar van arriba y chicos: son el contexto, no el dato */}
             <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] text-white/60 uppercase">
               <span
@@ -67,7 +85,7 @@ export function HojaCircuito({
             <h2
               ref={tituloRef}
               tabIndex={-1}
-              className="titulo truncate text-xl text-white outline-none"
+              className="titulo line-clamp-2 text-lg leading-tight text-white outline-none"
             >
               {selected.name}
             </h2>
@@ -83,30 +101,12 @@ export function HojaCircuito({
       </div>
 
       {/*
-        Portada: la primera foto del circuito (su miniatura si la tiene). Va fuera del
-        área de arrastre y con la proporción fija desde el primer cuadro: la hoja no
-        salta cuando la imagen termina de bajar. Sin foto, la hoja queda como siempre.
-      */}
-      {selected.coverUrl !== null && (
-        <div className="mb-3 aspect-[16/7] overflow-hidden rounded-xl bg-white/5 sm:aspect-[3/1]">
-          <img
-            src={`${API_URL}${selected.coverUrl}`}
-            alt={selected.name}
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            className="h-full w-full object-cover"
-          />
-        </div>
-      )}
-
-      {/*
         Tres datos como datos y no como tres píldoras iguales. Cuando todo tiene
         la misma forma y el mismo peso, nada se lee primero y la tarjeta parece
         un formulario. Acá el valor va grande y la etiqueta chica debajo.
       */}
       <dl
-        className={`mb-4 grid gap-2 border-y border-white/10 py-2.5 ${
+        className={`mb-2 grid gap-2 border-y border-white/10 py-2 ${
           selectedAway !== null ? 'grid-cols-3' : 'grid-cols-2'
         }`}
       >
@@ -141,7 +141,7 @@ export function HojaCircuito({
       </dl>
       {/* el acceso condiciona si el viaje se puede hacer: va antes de la acción */}
       <p
-        className={`mb-3 flex items-center gap-1.5 text-sm ${
+        className={`mb-2 flex items-center gap-1.5 text-sm ${
           selected.accessType === 'libre' ? 'text-white/70' : 'text-amber-300'
         }`}
       >
