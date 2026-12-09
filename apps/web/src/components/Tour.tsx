@@ -84,6 +84,20 @@ export function Tour({
   // cambia con cada resize/giro: el globo se reubica aunque el recorte no se mueva
   const [pantalla, setPantalla] = useState(0);
   const globoRef = useRef<HTMLDivElement>(null);
+  const raizRef = useRef<HTMLDivElement>(null);
+
+  /*
+   * El globo se acomoda dentro de lo que el contenedor mide de verdad y no de
+   * `window.innerWidth`: en un teléfono el ancho de la ventana puede no coincidir
+   * con el visible y el globo se salía por la derecha.
+   */
+  const vista = useCallback(
+    (): Vista => ({
+      ancho: raizRef.current?.clientWidth || window.innerWidth,
+      alto: raizRef.current?.clientHeight || window.innerHeight,
+    }),
+    [],
+  );
 
   useLayoutEffect(() => {
     setUtiles(pasos.filter((p) => !p.ancla || visible(buscar(p.ancla))));
@@ -115,8 +129,8 @@ export function Tour({
   useLayoutEffect(medir, [medir]);
 
   useLayoutEffect(() => {
-    setEstilo(posicionarGlobo(recorte));
-  }, [recorte, pantalla]);
+    setEstilo(posicionarGlobo(recorte, undefined, vista()));
+  }, [recorte, pantalla, vista]);
 
   useEffect(() => {
     // `true` en la captura: si el elemento vive dentro de un contenedor con scroll
@@ -145,6 +159,20 @@ export function Tour({
   }, [medir]);
 
   useEffect(() => {
+    /*
+     * El contenedor puede tomar su ancho definitivo después del primer cálculo sin
+     * que haya ningún `resize`: en un teléfono, mientras la página se acomoda, el
+     * globo se calculaba para un ancho mayor y quedaba cortado por la derecha.
+     */
+    const raiz = raizRef.current;
+    if (!raiz || typeof ResizeObserver === 'undefined') return;
+    const observador = new ResizeObserver(() => setPantalla((n) => n + 1));
+    observador.observe(raiz);
+    return () => observador.disconnect();
+    // el contenedor recién existe cuando hay pasos para mostrar
+  }, [utiles]);
+
+  useEffect(() => {
     globoRef.current?.focus();
   }, [i]);
 
@@ -163,10 +191,14 @@ export function Tour({
     const alto = g.getBoundingClientRect().height;
     if (alto === 0) return;
     setEstilo((previo) => {
-      const siguiente = posicionarGlobo(recorte, alto);
-      return previo.top === siguiente.top && previo.left === siguiente.left ? previo : siguiente;
+      const siguiente = posicionarGlobo(recorte, alto, vista());
+      return previo.top === siguiente.top &&
+        previo.left === siguiente.left &&
+        previo.width === siguiente.width
+        ? previo
+        : siguiente;
     });
-  }, [recorte, i, pantalla]);
+  }, [recorte, i, pantalla, vista]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -181,7 +213,13 @@ export function Tour({
   if (!paso) return null;
 
   return (
-    <div className="fixed inset-0 z-[2000]" role="dialog" aria-modal="true" aria-label={etiqueta}>
+    <div
+      ref={raizRef}
+      className="fixed inset-0 z-[2000]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={etiqueta}
+    >
       {/*
         Sin ancla, el fondo se oscurece entero y el globo va centrado. Con ancla, la
         sombra del recorte hace el oscurecido y este panel no debe sumarse, o el
@@ -263,26 +301,35 @@ interface Posicion {
   top: number;
 }
 
-function posicionarGlobo(recorte: Recorte | null, alto = 200): Posicion {
-  const ancho = Math.min(ANCHO_GLOBO, window.innerWidth - 24);
+interface Vista {
+  ancho: number;
+  alto: number;
+}
+
+function posicionarGlobo(
+  recorte: Recorte | null,
+  alto = 200,
+  vista: Vista = { ancho: window.innerWidth, alto: window.innerHeight },
+): Posicion {
+  const ancho = Math.min(ANCHO_GLOBO, vista.ancho - 24);
   if (!recorte) {
     return {
       width: ancho,
-      left: (window.innerWidth - ancho) / 2,
-      top: Math.max(12, (window.innerHeight - alto) / 2),
+      left: (vista.ancho - ancho) / 2,
+      top: Math.max(12, (vista.alto - alto) / 2),
     };
   }
 
   const abajo = recorte.top + recorte.height + SEPARACION;
-  const cabeAbajo = abajo + alto + 12 <= window.innerHeight;
+  const cabeAbajo = abajo + alto + 12 <= vista.alto;
   // si no entra ni arriba ni abajo (elemento alto en pantalla chica), se lo empuja
   // dentro igual: mejor tapar parte del recorte que dejar el texto fuera de la vista
   const top = cabeAbajo
     ? abajo
-    : Math.min(Math.max(12, recorte.top - alto - SEPARACION), window.innerHeight - alto - 12);
+    : Math.min(Math.max(12, recorte.top - alto - SEPARACION), vista.alto - alto - 12);
 
   const centrado = recorte.left + recorte.width / 2 - ancho / 2;
-  const left = Math.min(Math.max(12, centrado), window.innerWidth - ancho - 12);
+  const left = Math.min(Math.max(12, centrado), vista.ancho - ancho - 12);
 
   return { width: ancho, left, top };
 }

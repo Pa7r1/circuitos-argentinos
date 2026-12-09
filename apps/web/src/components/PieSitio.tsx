@@ -94,11 +94,12 @@ export function BotonProponer({ className = '' }: { className?: string }) {
       to="/proponer"
       variante="primary"
       tamano="sm"
-      className={`ring-1 ring-black/25 ${className}`}
+      className={`ring-1 ring-black/25 max-sm:size-12 max-sm:rounded-full max-sm:p-0 ${className}`}
     >
       <svg
         width="16"
         height="16"
+        className="max-sm:size-6"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -108,7 +109,8 @@ export function BotonProponer({ className = '' }: { className?: string }) {
       >
         <path d="M12 5.5v13M5.5 12h13" />
       </svg>
-      Sumá tu circuito
+      {/* en teléfono queda el "+" solo, 48 px; el texto sigue siendo su nombre accesible */}
+      <span className="max-sm:sr-only">Sumá tu circuito</span>
     </ButtonLink>
   );
 }

@@ -4,7 +4,12 @@ import { IconoMapa, IconoSatelite, IconoUbicacion } from './map-icons';
 import type { MapLayer } from '../lib/map-style';
 
 /**
- * Controles del mapa en una sola columna: acercar, alejar, mi ubicación y capa.
+ * Controles del mapa en una sola columna: acercar, alejar, mi ubicación, capa y ayuda.
+ *
+ * En pantallas táctiles (`pointer: coarse`) no hay +/−: el zoom se hace con los
+ * dedos y dos botones de 44 px de más son mapa tapado. En teléfono la columna va
+ * arriba, debajo de la barra de búsqueda, para no cruzarse con la hoja del circuito
+ * que sube desde abajo; desde `sm` queda centrada en vertical.
  *
  * Son botones propios y no `L.control.zoom` porque el control de Leaflet trae su
  * propia estética y hay que pelearle el CSS para integrarlo. Además, en un
@@ -50,8 +55,8 @@ export function MapControls({
   const siguienteCapa: MapLayer = layer === 'satelite' ? 'mapa' : 'satelite';
 
   return (
-    <div className="absolute top-1/2 right-3 z-[500] flex -translate-y-1/2 flex-col gap-2">
-      <div className="flotante flex flex-col overflow-hidden rounded-xl">
+    <div className="absolute top-[8.5rem] right-3 z-[500] flex flex-col gap-2 sm:top-1/2 sm:-translate-y-1/2">
+      <div className="flotante flex flex-col overflow-hidden rounded-xl pointer-coarse:hidden">
         <Boton
           onClick={acercar}
           disabled={topeArriba}
