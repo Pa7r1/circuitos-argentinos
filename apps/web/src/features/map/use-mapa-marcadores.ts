@@ -127,7 +127,19 @@ export function useMapaMarcadores(
             setSelected(grupo.items[0]!);
             return;
           }
-          map.fitBounds(L.latLngBounds(puntos), { padding: [60, 60], maxZoom: map.getMaxZoom() });
+          /*
+           * Vuelo y no fitBounds: Leaflet solo anima un salto de hasta 4 niveles
+           * (zoomAnimationThreshold), y separar un grupo suele pedir más, así que
+           * el mapa cambiaba de golpe y se perdía la referencia de dónde estaban.
+           * flyToBounds se aleja un poco y se acerca de forma continua.
+           */
+          const destino = L.latLngBounds(puntos);
+          const opciones = { padding: [60, 60] as [number, number], maxZoom: map.getMaxZoom() };
+          if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            map.fitBounds(destino, { ...opciones, animate: false });
+          } else {
+            map.flyToBounds(destino, { ...opciones, duration: 0.9, easeLinearity: 0.2 });
+          }
         };
         cluster.on('click', abrir);
         cluster.on('keypress', abrir);
