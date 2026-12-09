@@ -1,12 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DISCIPLINES } from '@circuitos/shared';
+import { DISCIPLINES, PASSWORD_MIN } from '@circuitos/shared';
 import { Button } from '../../components/Button';
 import { Field, SelectField, VerPassword } from '../../components/Field';
 import { Modal } from '../../components/Modal';
-import { api, mensajeParaPersona } from '../../lib/api';
+import { api, mensajeParaPersona, RequestError } from '../../lib/api';
 import { setSession } from '../../lib/session';
+import { useProblemaDePassword } from './use-problema-password';
 
 type Solapa = 'registro' | 'ingreso';
 /** "olvide" no es una solapa: se llega desde el ingreso y se vuelve con un enlace. */
@@ -21,26 +22,38 @@ type Modo = Solapa | 'olvide';
  */
 export function AuthModal({
   motivo,
+  modoInicial = 'registro',
   onClose,
   onListo,
 }: {
   /** Texto que explica por qué apareció el modal */
   motivo?: string;
+  /** Pantalla con la que abre. "olvide" sirve para llegar directo a recuperar la contraseña. */
+  modoInicial?: Modo;
   onClose: () => void;
   onListo: () => void;
 }) {
-  const [solapa, setSolapa] = useState<Modo>('registro');
+  const [solapa, setSolapa] = useState<Modo>(modoInicial);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [discipline, setDiscipline] = useState<string>('enduro');
+  // bajo el campo de la contraseña: credenciales incorrectas, contraseña rechazada
   const [error, setError] = useState<string | null>(null);
+  // del formulario entero: no tiene nada que ver con un campo en particular
+  const [errorForm, setErrorForm] = useState<string | null>(null);
   const [verPassword, setVerPassword] = useState(false);
 
   const [enviado, setEnviado] = useState(false);
 
+  const passwordNueva = useProblemaDePassword(password, solapa === 'registro');
+
   const alFallar = (e: unknown) => {
-    setError(mensajeParaPersona(e));
+    const mensaje = mensajeParaPersona(e);
+    // el 409 del registro ("no pudimos crear la cuenta con esos datos") no es culpa de
+    // la contraseña: colgarlo del campo manda a corregir lo que está bien
+    if (e instanceof RequestError && e.statusCode === 409) setErrorForm(mensaje);
+    else setError(mensaje);
   };
 
   const mutation = useMutation({
@@ -164,6 +177,7 @@ export function AuthModal({
             onClick={() => {
               setSolapa(valor);
               setError(null);
+              setErrorForm(null);
             }}
             className={`min-h-11 flex-1 rounded-lg text-sm font-semibold transition-[color,background-color,box-shadow] duration-[var(--duracion-rapida)] ease-suave ${
               solapa === valor
@@ -181,6 +195,8 @@ export function AuthModal({
         onSubmit={(e) => {
           e.preventDefault();
           setError(null);
+          setErrorForm(null);
+          if (!passwordNueva.puedeEnviar()) return;
           mutation.mutate();
         }}
       >
@@ -210,13 +226,15 @@ export function AuthModal({
           id="auth-password"
           type={verPassword ? 'text' : 'password'}
           required
-          minLength={esRegistro ? 10 : undefined}
           autoComplete={esRegistro ? 'new-password' : 'current-password'}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          ayuda={esRegistro ? 'Mínimo 10 caracteres. Evitá las de siempre.' : undefined}
+          onBlur={passwordNueva.alSalir}
+          ayuda={
+            esRegistro ? `Mínimo ${PASSWORD_MIN} caracteres. Evitá las de siempre.` : undefined
+          }
           // el error del servidor es casi siempre de credenciales: va acá
-          error={error ?? undefined}
+          error={passwordNueva.problema ?? error ?? undefined}
           adorno={<VerPassword visible={verPassword} onToggle={() => setVerPassword((v) => !v)} />}
         />
 
@@ -268,6 +286,12 @@ export function AuthModal({
               , incluido el descargo por el riesgo de la actividad.
             </span>
           </label>
+        )}
+
+        {errorForm && (
+          <p role="alert" className="text-sm font-medium text-red-300">
+            {errorForm}
+          </p>
         )}
 
         <Button type="submit" variante="primary" tamano="lg" ancho disabled={mutation.isPending}>

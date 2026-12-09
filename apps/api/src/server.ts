@@ -1,5 +1,5 @@
 import { buildApp } from './app.js';
-import { loadConfig } from './config.js';
+import { avisosDeArranque, loadConfig } from './config.js';
 import { createDb } from './db/index.js';
 
 try {
@@ -23,3 +23,4 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 }
 
 await app.listen({ port: config.PORT, host: '0.0.0.0' });
+for (const aviso of avisosDeArranque(config)) app.log.warn(aviso);

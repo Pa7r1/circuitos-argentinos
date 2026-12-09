@@ -30,6 +30,15 @@ const SELECT_USER = sql`
   LEFT JOIN disciplines d ON d.id = u.discipline_id
 `;
 
+/** Código de Postgres para `unique_violation`. Drizzle envuelve el error: el código está en `cause`. */
+function esViolacionUnica(error: unknown): boolean {
+  const codigo = (e: unknown) =>
+    typeof e === 'object' && e !== null && 'code' in e ? (e as { code: unknown }).code : undefined;
+  const causa =
+    typeof error === 'object' && error !== null && 'cause' in error ? error.cause : undefined;
+  return codigo(error) === '23505' || codigo(causa) === '23505';
+}
+
 export function authRepository(db: Db) {
   return {
     async findByEmail(email: string): Promise<UserRow | null> {
@@ -51,8 +60,10 @@ export function authRepository(db: Db) {
       email: string;
       passwordHash: string;
       disciplineSlug?: string;
-    }): Promise<UserRow> {
-      const rows = (await db.execute(sql`
+    }): Promise<UserRow | null> {
+      let rows: { id: string }[];
+      try {
+        rows = (await db.execute(sql`
         INSERT INTO users (name, email, password_hash, discipline_id, terms_accepted_at)
         VALUES (
           ${data.name}, ${data.email}, ${data.passwordHash},
@@ -63,6 +74,12 @@ export function authRepository(db: Db) {
         )
         RETURNING id
       `)) as unknown as { id: string }[];
+      } catch (error) {
+        // dos registros a la vez con el mismo email pasan el `findByEmail` del
+        // servicio y chocan acá, contra el índice único: es la única defensa real
+        if (esViolacionUnica(error)) return null;
+        throw error;
+      }
       const created = await this.findById(rows[0]!.id);
       return created!;
     },
@@ -83,22 +100,23 @@ export function authRepository(db: Db) {
       `);
     },
 
-    /** Cuenta con un pedido de cambio vigente para ese hash. Null si venció o no existe. */
-    async findByResetTokenHash(tokenHash: string): Promise<{ id: string } | null> {
+    /**
+     * Gasta el token y cambia la contraseña en una sola sentencia. `false` si el
+     * token no existe, venció o ya lo gastó otro pedido.
+     *
+     * Tiene que ser un único `UPDATE ... WHERE token = ... RETURNING`: con un
+     * SELECT y después un UPDATE, dos pedidos simultáneos con el mismo enlace
+     * pasaban los dos el SELECT y los dos cambiaban la contraseña. Acá la base
+     * serializa: el segundo ve el token ya en NULL y no actualiza ninguna fila.
+     */
+    async consumeResetToken(tokenHash: string, passwordHash: string): Promise<boolean> {
       const rows = (await db.execute(sql`
-        SELECT id FROM users
-        WHERE reset_token_hash = ${tokenHash} AND reset_expires_at > now()
-      `)) as unknown as { id: string }[];
-      return rows[0] ?? null;
-    },
-
-    /** Cambia la contraseña y consume el token en la misma sentencia. */
-    async updatePassword(userId: string, passwordHash: string): Promise<void> {
-      await db.execute(sql`
         UPDATE users
         SET password_hash = ${passwordHash}, reset_token_hash = NULL, reset_expires_at = NULL
-        WHERE id = ${userId}
-      `);
+        WHERE reset_token_hash = ${tokenHash} AND reset_expires_at > now()
+        RETURNING id
+      `)) as unknown as { id: string }[];
+      return rows.length > 0;
     },
 
     /**

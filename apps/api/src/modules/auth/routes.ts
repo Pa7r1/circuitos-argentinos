@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { problemaDePassword } from '@circuitos/shared';
 import type { AuthResponse, AuthUser, LoginResponse } from '@circuitos/shared';
 import type { Config } from '../../config.js';
 import { enviarEmail } from '../../lib/email.js';
@@ -12,18 +13,11 @@ import { verifyAdminCredentials } from './service.js';
 const RATE_LIMIT_ENTRADA = { config: { rateLimit: { max: 8, timeWindow: '1 minute' } } };
 
 const emailSchema = z.string().trim().toLowerCase().email().max(200);
-/*
- * Diez caracteres y fuera las cuatro de siempre. Bcrypt con coste 12 hace caro
- * el crackeo offline, pero no protege de lo que de verdad pasa en una app
- * pública sin segundo factor: que alguien pruebe contraseñas conocidas.
- */
-const passwordSchema = z
-  .string()
-  .min(10, 'mínimo 10 caracteres')
-  .max(200)
-  .refine((p) => !/^(password|contrasena|contraseña|12345678|qwertyui)/i.test(p), {
-    message: 'elegí una contraseña menos común',
-  });
+/** Las reglas viven en shared (la web avisa con las mismas); acá se aplican. */
+const passwordSchema = z.string().superRefine((password, ctx) => {
+  const problema = problemaDePassword(password);
+  if (problema) ctx.addIssue({ code: 'custom', message: problema });
+});
 
 export function authRoutes(config: Config, service: AuthService) {
   return async function routes(app: FastifyInstance): Promise<void> {

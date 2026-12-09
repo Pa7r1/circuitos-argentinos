@@ -1,6 +1,7 @@
 // DTOs y tipos compartidos entre apps/api y apps/web.
 
 export * from './external-map.js';
+export * from './password.js';
 
 // --- GeoJSON mínimo (lo único que viaja por la API) ---
 export interface GeoJsonPoint {
@@ -306,4 +307,6 @@ export interface ApiError {
   statusCode: number;
   code: string;
   message: string;
+  /** Solo en `VALIDACION`: qué campo falló y por qué, para mostrarlo junto al campo. */
+  fields?: { field: string; message: string }[];
 }

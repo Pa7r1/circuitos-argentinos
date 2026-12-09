@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '../src/config.js';
+import { avisosDeArranque, loadConfig } from '../src/config.js';
 
 const BASE = {
   DATABASE_URL: 'postgres://user:pass@localhost:5432/db',
@@ -68,10 +68,8 @@ describe('loadConfig · variables opcionales en blanco', () => {
     );
   });
 
-  it('EMAIL_FROM y APP_URL vacías caen a su valor por defecto', () => {
-    const config = loadConfig({ ...CON_CORS, EMAIL_FROM: '', APP_URL: '' });
-    expect(config.EMAIL_FROM).toContain('no-responder@');
-    expect(config.APP_URL).toBe('http://localhost:5173');
+  it('EMAIL_FROM vacía cae a su valor por defecto', () => {
+    expect(loadConfig({ ...CON_CORS, EMAIL_FROM: '' }).EMAIL_FROM).toContain('no-responder@');
   });
 
   it('APP_URL con un valor que no es una dirección sigue fallando', () => {
@@ -86,5 +84,58 @@ describe('loadConfig · variables opcionales en blanco', () => {
 
   it('una variable obligatoria en blanco SÍ tiene que impedir el arranque', () => {
     expect(() => loadConfig({ ...CON_CORS, JWT_SECRET: '' })).toThrow(/JWT_SECRET/);
+  });
+});
+
+/*
+ * El enlace del correo se arma con APP_URL. Si en producción nadie la define, tiene
+ * que caer al sitio real (el primer origen permitido), no a localhost: un correo
+ * que lleva a http://localhost:5173 no se puede usar.
+ */
+describe('loadConfig · APP_URL', () => {
+  it('sin APP_URL usa el primer CORS_ORIGIN', () => {
+    const config = loadConfig({ ...BASE, CORS_ORIGIN: 'https://sitio.com, https://respaldo.com' });
+    expect(config.APP_URL).toBe('https://sitio.com');
+  });
+
+  it('en blanco vale lo mismo que ausente', () => {
+    expect(loadConfig({ ...BASE, CORS_ORIGIN: 'https://sitio.com', APP_URL: '' }).APP_URL).toBe(
+      'https://sitio.com',
+    );
+  });
+
+  it('en desarrollo, con el CORS_ORIGIN de siempre, sigue siendo localhost:5173', () => {
+    expect(loadConfig({ ...BASE, CORS_ORIGIN: 'http://localhost:5173' }).APP_URL).toBe(
+      'http://localhost:5173',
+    );
+  });
+
+  it('un APP_URL explícito gana sobre CORS_ORIGIN', () => {
+    const config = loadConfig({
+      ...BASE,
+      CORS_ORIGIN: 'https://sitio.com',
+      APP_URL: 'https://app.sitio.com',
+    });
+    expect(config.APP_URL).toBe('https://app.sitio.com');
+  });
+});
+
+describe('avisosDeArranque', () => {
+  const CON_CORS = { ...BASE, CORS_ORIGIN: 'https://a.com' };
+
+  it('en producción sin RESEND_API_KEY avisa que los correos solo van al log', () => {
+    const avisos = avisosDeArranque(loadConfig({ ...CON_CORS, NODE_ENV: 'production' }));
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatch(/RESEND_API_KEY/);
+  });
+
+  it('en producción con la clave no avisa nada', () => {
+    const config = loadConfig({ ...CON_CORS, NODE_ENV: 'production', RESEND_API_KEY: 're_x' });
+    expect(avisosDeArranque(config)).toEqual([]);
+  });
+
+  it('en desarrollo y en test no molesta', () => {
+    expect(avisosDeArranque(loadConfig({ ...CON_CORS, NODE_ENV: 'development' }))).toEqual([]);
+    expect(avisosDeArranque(loadConfig({ ...CON_CORS, NODE_ENV: 'test' }))).toEqual([]);
   });
 });

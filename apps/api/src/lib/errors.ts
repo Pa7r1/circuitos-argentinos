@@ -38,9 +38,18 @@ export function errorHandler(
     const detail = error.validation
       .map((v) => `${v.instancePath || 'body'}: ${v.message}`)
       .join('; ');
-    void reply
-      .status(400)
-      .send({ statusCode: 400, code: 'VALIDACION', message: `Entrada inválida: ${detail}` });
+    // `fields` se suma al mensaje de siempre: el cliente puede mostrar el motivo
+    // junto al campo, y quien no lo conoce sigue leyendo `message`
+    const fields = error.validation.map((v) => ({
+      field: v.instancePath.replace(/^\//, '').replaceAll('/', '.') || 'body',
+      message: v.message ?? 'inválido',
+    }));
+    void reply.status(400).send({
+      statusCode: 400,
+      code: 'VALIDACION',
+      message: `Entrada inválida: ${detail}`,
+      fields,
+    });
     return;
   }
 

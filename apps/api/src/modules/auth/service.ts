@@ -46,6 +46,20 @@ const perfil = (u: {
   discipline: u.discipline,
 });
 
+/*
+ * El mensaje no nombra la causa a propósito. "Ya existe una cuenta con ese email"
+ * convierte al registro en un oráculo: con una lista de direcciones filtrada de
+ * otro sitio se arma el padrón de quién usa la app. El login ya se cuida de eso
+ * (mensaje genérico y hash fantasma para igualar los tiempos) y el registro lo
+ * tiraba abajo.
+ */
+const registroRechazado = () =>
+  new DomainError(
+    409,
+    'REGISTRO_RECHAZADO',
+    'No pudimos crear la cuenta con esos datos. Si ya tenés una, ingresá.',
+  );
+
 export function authService(repo: AuthRepository) {
   return {
     async register(input: RegisterRequest): Promise<AuthUser> {
@@ -53,26 +67,15 @@ export function authService(repo: AuthRepository) {
       // se hashea antes de mirar si existe: rechazar sin hashear tardaba cero
       // y el tiempo delataba lo que el mensaje calla
       const passwordHash = await bcrypt.hash(input.password, 12);
-      if (await repo.findByEmail(email)) {
-        /*
-         * El mensaje no nombra la causa a propósito. "Ya existe una cuenta con
-         * ese email" convierte al registro en un oráculo: con una lista de
-         * direcciones filtrada de otro sitio se arma el padrón de quién usa la
-         * app. El login ya se cuida de eso (mensaje genérico y hash fantasma
-         * para igualar los tiempos) y el registro lo tiraba abajo.
-         */
-        throw new DomainError(
-          409,
-          'REGISTRO_RECHAZADO',
-          'No pudimos crear la cuenta con esos datos. Si ya tenés una, ingresá.',
-        );
-      }
+      if (await repo.findByEmail(email)) throw registroRechazado();
       const user = await repo.create({
         name: input.name.trim(),
         email,
         passwordHash,
         disciplineSlug: input.discipline,
       });
+      // null: otro registro con el mismo email ganó la carrera entre el chequeo y el insert
+      if (!user) throw registroRechazado();
       return perfil(user);
     },
 
@@ -101,11 +104,12 @@ export function authService(repo: AuthRepository) {
 
     /** Consume el token y deja la contraseña nueva. */
     async finishPasswordReset(token: string, password: string): Promise<void> {
-      const user = await repo.findByResetTokenHash(hashDeToken(token));
-      if (!user) {
+      // se hashea antes de tocar la base porque gastar el token y cambiar la
+      // contraseña es una sola sentencia (ver `consumeResetToken`)
+      const passwordHash = await bcrypt.hash(password, 12);
+      if (!(await repo.consumeResetToken(hashDeToken(token), passwordHash))) {
         throw badRequest('TOKEN_INVALIDO', 'El enlace no sirve o venció. Pedí uno nuevo.');
       }
-      await repo.updatePassword(user.id, await bcrypt.hash(password, 12));
     },
 
     /**
