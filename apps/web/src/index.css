@@ -226,6 +226,35 @@ h2 {
   }
 }
 
+/*
+ * Pines de un grupo recién separado: entran creciendo en vez de aparecer de golpe
+ * donde estaba el número. Se anima `scale` sobre el `.pin` interno, nunca el
+ * elemento que posiciona Leaflet (ver map-pin.ts).
+ */
+@keyframes pin-aparece {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+
+.pin-aparece {
+  animation: pin-aparece var(--duracion-media) var(--ease-salida) both;
+}
+
+/*
+ * Nombres del mapa durante un vuelo de cámara: se apagan y vuelven con un fundido.
+ * `!important` porque Leaflet escribe la opacidad de la capa en línea.
+ */
+.capa-nombres {
+  transition: opacity var(--duracion-lenta) var(--ease-suave);
+}
+
+.volando .capa-nombres {
+  opacity: 0 !important;
+  transition-duration: var(--duracion-rapida);
+}
+
 .skeleton {
   background-color: var(--color-tarjeta);
   @apply rounded;

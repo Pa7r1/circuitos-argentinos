@@ -58,14 +58,28 @@ export function useLeaflet(): Leaflet | null {
 
 /** Capas base del mapa; se alternan sin recrear el mapa ni perder el trazado. */
 export function createBaseLayers(L: Leaflet, map: LeafletMap, layer: MapLayer) {
+  /*
+   * En el teléfono Leaflet pide tiles recién cuando el mapa se detiene
+   * (`updateWhenIdle` es true en mobile). Durante un vuelo largo eso mostraba la
+   * imagen vieja estirada —borrosa, con los nombres gigantes— y al final saltaba a
+   * la nítida. Pidiéndolos también en movimiento el acercamiento se ve continuo.
+   */
+  const enMovimiento = { updateWhenIdle: false, updateWhenZooming: true, keepBuffer: 3 };
   const satellite = L.tileLayer(TILES.satellite.url, {
     maxZoom: MAX_ZOOM,
     attribution: TILES.satellite.attribution,
+    ...enMovimiento,
   });
-  const labels = L.tileLayer(TILES.labels.url, { maxZoom: MAX_ZOOM });
+  // con clase propia: durante un vuelo se apaga (ver `.volando` en index.css)
+  const labels = L.tileLayer(TILES.labels.url, {
+    maxZoom: MAX_ZOOM,
+    className: 'capa-nombres',
+    ...enMovimiento,
+  });
   const osm = L.tileLayer(TILES.osm.url, {
     maxZoom: MAX_ZOOM,
     attribution: TILES.osm.attribution,
+    ...enMovimiento,
   });
 
   const apply = (next: MapLayer) => {
