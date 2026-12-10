@@ -25,6 +25,13 @@ export class RequestError extends Error {
     message: string,
     /** El mensaje lo escribió el servidor para leerse; los inventados acá, no. */
     public readonly delServidor = false,
+    /**
+     * El pedido no llevaba sesión (ingreso, registro, recuperar contraseña). Un 401
+     * ahí es "credenciales incorrectas", no "se venció tu sesión".
+     */
+    public readonly sinSesion = false,
+    /** Qué campos rechazó la validación del servidor y por qué (solo `VALIDACION`). */
+    public readonly campos: NonNullable<ApiError['fields']> = [],
   ) {
     super(message);
   }
@@ -50,20 +57,31 @@ export function mensajeParaPersona(error: unknown): string {
   }
   if (!(error instanceof RequestError)) return generico;
 
-  if (error.statusCode === 401) return 'Se venció tu sesión. Ingresá de nuevo y reintentá.';
+  if (error.statusCode === 401 && !error.sinSesion) {
+    return 'Se venció tu sesión. Ingresá de nuevo y reintentá.';
+  }
   if (error.statusCode === 413) {
     return 'El archivo pesa demasiado. El máximo son 5 MB: probá con una foto más chica.';
   }
   if (error.statusCode === 429) return 'Fueron muchos intentos seguidos. Esperá un minuto.';
-  if (error.code === 'VALIDACION')
-    return 'Revisá los datos: alguno quedó incompleto o mal cargado.';
+  if (error.code === 'VALIDACION') {
+    // la contraseña tiene reglas propias y el motivo (en español, lo escribe shared)
+    // es lo único útil que se le puede decir
+    const password = error.campos.find((c) => c.field === 'password');
+    return password?.message ?? 'Revisá los datos: alguno quedó incompleto o mal cargado.';
+  }
   if (error.statusCode >= 500 || error.code === 'RESPUESTA_NO_JSON') {
     return 'El servidor no está respondiendo bien. Probá de nuevo en un minuto.';
   }
   return error.delServidor ? error.message : generico;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  /** Pedido sin sesión de por medio: un 401 no es una sesión vencida. */
+  sinSesion = false,
+): Promise<T> {
   const res = await fetch(`${API_URL}/api/v1${path}`, init);
   if (!res.ok) {
     let error: ApiError | null = null;
@@ -72,12 +90,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // respuesta no JSON
     }
-    if (res.status === 401) clearSession();
+    // no hay sesión que limpiar si el pedido no la llevaba (ingreso con clave mala)
+    if (res.status === 401 && !sinSesion) clearSession();
     throw new RequestError(
       res.status,
       error?.code ?? 'ERROR',
       error?.message ?? `Error ${res.status}`,
       error?.message !== undefined,
+      sinSesion,
+      error?.fields,
     );
   }
   if (res.status === 204) return undefined as T;
@@ -94,12 +115,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** Solo para las puertas públicas de /auth: no manda sesión, así que un 401 no la toca. */
 function post<T>(path: string, body: unknown): Promise<T> {
-  return request(path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  return request(
+    path,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    true,
+  );
 }
 
 function authHeaders(): Record<string, string> {

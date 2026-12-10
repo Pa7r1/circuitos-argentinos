@@ -16,7 +16,7 @@ import { z } from 'zod';
 const vacioEsIndefinido = (valor: unknown) =>
   typeof valor === 'string' && valor.trim() === '' ? undefined : valor;
 
-const envSchema = z.object({
+const envObjeto = z.object({
   NODE_ENV: z.preprocess(
     vacioEsIndefinido,
     z.enum(['development', 'test', 'production']).default('development'),
@@ -51,8 +51,12 @@ const envSchema = z.object({
     vacioEsIndefinido,
     z.string().default('Circuitos Argentinos <no-responder@makkem.com>'),
   ),
-  /** Base para armar el enlace del correo. Es el sitio, no la API. */
-  APP_URL: z.preprocess(vacioEsIndefinido, z.string().url().default('http://localhost:5173')),
+  /**
+   * Base para armar el enlace del correo. Es el sitio, no la API. Sin valor cae al
+   * primer `CORS_ORIGIN` (ver `envSchema`): la web es justamente ese origen, y un
+   * correo con un enlace a localhost en producción no sirve para nada.
+   */
+  APP_URL: z.preprocess(vacioEsIndefinido, z.string().url().optional()),
   /**
    * A dónde avisar que llegó un circuito propuesto. Con `vacioEsIndefinido` como
    * el resto de las opcionales: los paneles guardan '' cuando dejás el campo en
@@ -62,7 +66,30 @@ const envSchema = z.object({
   PROPUESTAS_EMAIL: z.preprocess(vacioEsIndefinido, z.string().email().optional()),
 });
 
+const envSchema = envObjeto.transform((env) => ({
+  ...env,
+  // en desarrollo CORS_ORIGIN es http://localhost:5173, o sea el mismo valor de antes
+  APP_URL: env.APP_URL ?? env.CORS_ORIGIN[0]!,
+}));
+
 export type Config = z.infer<typeof envSchema>;
+
+/**
+ * Cosas que no impiden arrancar pero que alguien tiene que ver en el log.
+ *
+ * No son fail-fast a propósito: en Render, un arranque que falla deja sirviendo la
+ * versión anterior sin que nada lo avise (ya pasó), y es peor que una API sin correo.
+ */
+export function avisosDeArranque(config: Config): string[] {
+  const avisos: string[] = [];
+  if (config.NODE_ENV === 'production' && !config.RESEND_API_KEY) {
+    avisos.push(
+      'RESEND_API_KEY no está definida: los correos (recuperar contraseña, avisos de propuestas) ' +
+        'no se envían, solo se escriben en este log.',
+    );
+  }
+  return avisos;
+}
 
 /** Valida el entorno al arranque (fail-fast): si falta algo el proceso no arranca. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

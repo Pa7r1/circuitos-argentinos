@@ -41,8 +41,13 @@ export function useMapaMarcadores(
     const capa = L.layerGroup().addTo(map);
     const markers = markersRef.current;
 
+    // el próximo dibujo es el del grupo recién separado: sus pines entran animados
+    let separando = false;
+
     function dibujar() {
       if (!map || !L) return;
+      const aparecer = separando;
+      separando = false;
       capa.clearLayers();
       markers.clear();
 
@@ -94,6 +99,7 @@ export function useMapaMarcadores(
           marker.on('click', () => setSelected(circuit));
           marker.on('keypress', () => setSelected(circuit));
           markers.set(circuit.slug, marker);
+          if (aparecer) marker.getElement()?.querySelector('.pin')?.classList.add('pin-aparece');
           continue;
         }
 
@@ -127,7 +133,37 @@ export function useMapaMarcadores(
             setSelected(grupo.items[0]!);
             return;
           }
-          map.fitBounds(L.latLngBounds(puntos), { padding: [60, 60], maxZoom: map.getMaxZoom() });
+          /*
+           * Vuelo y no fitBounds: Leaflet solo anima un salto de hasta 4 niveles
+           * (zoomAnimationThreshold), y separar un grupo suele pedir más, así que
+           * el mapa cambiaba de golpe y se perdía la referencia de dónde estaban.
+           * flyToBounds se aleja un poco y se acerca de forma continua.
+           */
+          const destino = L.latLngBounds(puntos);
+          /*
+           * El encuadre deja lugar a lo que flota sobre el mapa: la barra de búsqueda
+           * y los chips arriba, el aviso y el botón "+" abajo. Y no pasa de 15: con
+           * dos circuitos a pocos metros, encuadrarlos "justo" era meterse a nivel de
+           * calle y perder la referencia de dónde quedan.
+           */
+          const opciones = {
+            paddingTopLeft: [48, 150] as [number, number],
+            paddingBottomRight: [48, 120] as [number, number],
+            maxZoom: Math.min(map.getMaxZoom(), 15),
+          };
+          separando = true;
+          if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            map.fitBounds(destino, { ...opciones, animate: false });
+          } else {
+            /*
+             * Los nombres se apagan durante el vuelo, como en Google Maps: sus tiles
+             * llegan tarde y, estirados, "La Rioja" ocupaba media pantalla.
+             */
+            const contenedor = map.getContainer();
+            contenedor.classList.add('volando');
+            map.once('moveend', () => contenedor.classList.remove('volando'));
+            map.flyToBounds(destino, { ...opciones, duration: 1.5 });
+          }
         };
         cluster.on('click', abrir);
         cluster.on('keypress', abrir);
