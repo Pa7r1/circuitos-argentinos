@@ -24,6 +24,14 @@ describe('Acciones', () => {
     expect(screen.getByRole('button', { name: /gpx/i })).toBeInTheDocument();
   });
 
+  it('"Cómo llegar" abre las direcciones de Google Maps en otra pestaña', () => {
+    montar(true);
+    const enlace = screen.getByRole('link', { name: /cómo llegar/i });
+    expect(enlace).toHaveAttribute('href', props.directionsUrl);
+    expect(enlace).toHaveAttribute('target', '_blank');
+    expect(enlace).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
   it('sin archivo no ofrece la descarga: sería un botón que da error', () => {
     montar(false);
     expect(screen.queryByRole('button', { name: /gpx/i })).not.toBeInTheDocument();

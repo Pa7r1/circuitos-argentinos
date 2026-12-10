@@ -49,6 +49,10 @@ export function Acciones({
         variante="primary"
         tamano="lg"
         className="flex-1 lg:col-span-2"
+        // en otra pestaña: en la computadora, Google Maps no reemplaza a la ficha;
+        // en el teléfono el enlace lo toma la app de Google Maps igual
+        target="_blank"
+        rel="noopener noreferrer"
       >
         Cómo llegar
       </ButtonLink>
