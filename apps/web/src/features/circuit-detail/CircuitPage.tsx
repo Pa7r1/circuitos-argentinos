@@ -29,6 +29,7 @@ import { DetailSkeleton } from './DetailSkeleton';
 import { Peaje } from './Peaje';
 import { TrackMap } from './TrackMap';
 import { VisorFoto } from './VisorFoto';
+import { urlComoLlegar } from '../../lib/como-llegar';
 
 export function CircuitPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -97,12 +98,7 @@ export function CircuitPage() {
     );
   }
 
-  const [lon, lat] = circuit.startPoint.coordinates;
-  // geo: abre la app de mapas nativa en el teléfono; en desktop, Google Maps
-  const isTouch = 'ontouchstart' in window;
-  const directionsUrl = isTouch
-    ? `geo:${lat},${lon}?q=${lat},${lon}(${encodeURIComponent(circuit.name)})`
-    : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+  const directionsUrl = urlComoLlegar(circuit.startPoint);
   /*
    * El color lo decide el tipo de acceso y nada más.
    *
